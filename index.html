@@ -871,7 +871,7 @@
       <label>Sarana (No. Unit) &amp; Kecepatan Terukur (Km/h)</label>
       <div id="sgUnitRows"></div>
       <button type="button" class="sg-add-btn" id="sgAddUnitBtn">+ Tambah Unit</button>
-      <div class="hint">Standar terpilih: maksimal <span id="sgLimitText">60</span> Km/jam. Toleransi ±<span id="sgToleranceText">5</span> Km/jam (Waspada). Lebih dari itu otomatis Pelanggaran. Setiap unit tersimpan sebagai satu data pengukuran.</div>
+      <div class="hint">Standar terpilih: maksimal <span id="sgLimitText">60</span> Km/jam. <span id="sgToleranceInfo">Toleransi ±<span id="sgToleranceText">5</span> Km/jam (Waspada). Lebih dari itu otomatis Pelanggaran.</span> Setiap unit tersimpan sebagai satu data pengukuran.</div>
 
       <label>Catatan (opsional)</label>
       <textarea id="sg_catatan" placeholder="cth. Surat sudah dikirim ke perusahaan terkait..."></textarea>
@@ -1891,10 +1891,12 @@ function populateSelect2(el, arr, placeholder){
 }
 
 function sgCurrentStandar(){ return parseInt($('sg_standar').value,10) || SG_SPEED_LIMIT; }
+function sgToleransi(std){ return std === 60 ? SG_TOLERANCE : 0; }
 function computeSgStatus(speed, std){
   const lim = std || sgCurrentStandar();
-  if(speed > lim + SG_TOLERANCE) return 'PELANGGARAN';
-  if(speed > lim) return 'WASPADA';
+  const tol = sgToleransi(lim);
+  if(speed > lim + tol) return 'PELANGGARAN';
+  if(tol > 0 && speed > lim) return 'WASPADA';
   return 'NORMAL';
 }
 function sgStatusColor(status){
@@ -1933,8 +1935,15 @@ function sgAddRow(unit, speed, focus){
   if(focus) row.querySelector('.sg-u').focus();
 }
 function sgResetRows(){ $('sgUnitRows').innerHTML = ''; sgAddRow('', ''); }
+function sgRenderHint(){
+  const std = sgCurrentStandar();
+  $('sgLimitText').textContent = std;
+  $('sgToleranceInfo').innerHTML = sgToleransi(std) > 0
+    ? 'Toleransi ±' + SG_TOLERANCE + ' Km/jam (Waspada). Lebih dari itu otomatis Pelanggaran.'
+    : 'Tanpa toleransi: di atas standar langsung Pelanggaran.';
+}
 $('sg_standar').addEventListener('change', ()=>{
-  $('sgLimitText').textContent = sgCurrentStandar();
+  sgRenderHint();
   document.querySelectorAll('#sgUnitRows .sg-unit-row').forEach(sgUpdateBadge);
 });
 $('sgAddUnitBtn').addEventListener('click', ()=> sgAddRow('', '', true));
@@ -1947,7 +1956,7 @@ function resetSgForm(){
   $('sg_perusahaan').value = '';
   $('sg_arah').value = 'K';
   $('sg_standar').value = '60';
-  $('sgLimitText').textContent = '60';
+  sgRenderHint();
   $('sg_catatan').value = '';
   sgResetRows();
   $('sgAddUnitBtn').style.display = '';
@@ -2062,7 +2071,7 @@ function editSgEntry(id){
   $('sg_perusahaan').value = r.perusahaan || '';
   $('sg_arah').value = r.arah || 'K';
   $('sg_standar').value = String(r.standar || 60);
-  $('sgLimitText').textContent = r.standar || 60;
+  sgRenderHint();
   $('sg_catatan').value = r.catatan || '';
   $('sg_pelaksana').value = r.pelaksana || '';
   $('sgUnitRows').innerHTML = ''; sgAddRow(r.unit || '', r.kecepatan);
