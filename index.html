@@ -152,6 +152,11 @@
   input:focus,select:focus,textarea:focus{outline:2px solid var(--hazard);border-color:var(--hazard);}
   textarea{resize:vertical;min-height:64px;line-height:1.4;}
   .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .sg-unit-row{display:grid;grid-template-columns:1fr 92px 34px;gap:8px;margin-bottom:8px;align-items:center;}
+  .sg-unit-row input{width:100%;background:#fff;border:1.5px solid var(--line);border-radius:10px;padding:11px 10px;font-family:'Inter',sans-serif;font-size:15px;color:var(--ink);}
+  .sg-unit-row .sg-rm{border:none;background:#F1F3F6;color:var(--extreme);border-radius:8px;height:38px;font-size:16px;cursor:pointer;}
+  .sg-unit-row .sg-badge{grid-column:1 / -1;font-size:11.5px;font-weight:700;border-radius:8px;padding:4px 10px;display:none;}
+  .sg-add-btn{width:100%;border:1.5px dashed var(--hazard);background:#FFF7F1;color:#B34A12;border-radius:10px;padding:11px;font-size:14px;font-weight:700;cursor:pointer;margin-top:2px;}
   .doc-input{font-family:'JetBrains Mono',monospace;font-size:14px;}
 
   input[type=file]{
@@ -840,9 +845,6 @@
       <label>Lokasi</label>
       <input type="text" id="sg_lokasi" list="sgLokasiList" placeholder="Pilih / ketik baru">
 
-      <label>Sarana (No. Unit)</label>
-      <input type="text" id="sg_unit" placeholder="cth. DT.215">
-
       <div class="row2">
         <div>
           <label>Perusahaan</label>
@@ -853,19 +855,16 @@
         <div>
           <label>Arah</label>
           <select id="sg_arah">
-            <option value="K">K (Keluar)</option>
-            <option value="M">M (Masuk)</option>
+            <option value="K">K (Kosongan)</option>
+            <option value="M">M (Muatan)</option>
           </select>
         </div>
       </div>
 
-      <label>Kecepatan Terukur (Km/h)</label>
-      <input type="number" id="sg_kecepatan" placeholder="cth. 55" inputmode="numeric">
-
-      <div class="stamp-wrap" id="sgStampWrap">
-        <div class="stamp-empty">Isi kecepatan untuk melihat status</div>
-      </div>
-      <div class="hint">Standar: maksimal <span id="sgLimitText">60</span> Km/jam. Toleransi ±<span id="sgToleranceText">5</span> Km/jam (Waspada). Lebih dari itu otomatis Pelanggaran.</div>
+      <label>Sarana (No. Unit) &amp; Kecepatan Terukur (Km/h)</label>
+      <div id="sgUnitRows"></div>
+      <button type="button" class="sg-add-btn" id="sgAddUnitBtn">+ Tambah Unit</button>
+      <div class="hint">Standar: maksimal <span id="sgLimitText">60</span> Km/jam. Toleransi ±<span id="sgToleranceText">5</span> Km/jam (Waspada). Lebih dari itu otomatis Pelanggaran. Setiap unit tersimpan sebagai satu data pengukuran.</div>
 
       <label>Catatan (opsional)</label>
       <textarea id="sg_catatan" placeholder="cth. Surat sudah dikirim ke perusahaan terkait..."></textarea>
@@ -1171,7 +1170,7 @@
 <datalist id="areaList"></datalist>
 <datalist id="lokasiList"></datalist>
 <datalist id="sgLokasiList"></datalist>
-<datalist id="kpPerusahaanList"><option value="PT. CMI"><option value="PT. JUS"><option value="PT. SIE"><option value="PT. PIK"><option value="PT. WWPI"><option value="PT. WPK"><option value="PT. MAT"><option value="PT. BNM"><option value="PT. HWA"><option value="PT. DSA"></datalist>
+<datalist id="kpPerusahaanList"><option value="PT. CMI"><option value="PT. JUS"><option value="PT. SIE"><option value="PT. PIK"><option value="PT. WWPI"><option value="PT. WPK"><option value="PT. BNM"><option value="PT. HWA"><option value="PT. DSA"><option value="PT. BDI"><option value="PT. NCS"></datalist>
 <datalist id="kpGolonganList"><option value="SIM A"><option value="SIM BI"><option value="SIM BII"><option value="SIM BII Umum"><option value="SIO"></datalist>
 <datalist id="kpUnitList"><option value="Light Vehicle"><option value="Dump Truck"><option value="Excavator"><option value="Bulldozer"><option value="Wheel Loader"><option value="Motor Grader"><option value="Vibro Compactor"><option value="Water Truck"><option value="Fuel Truck"></datalist>
 
@@ -1217,7 +1216,7 @@ const MITRA_COMPANY_MAP = {
   'ADDzyGcBxFh0UvQzKW8kvh3VJWt1': 'PIK',
   '63TzAkKiZaSqlViJOf3Rj6tGhIB3': 'WWPI',
   '4Q1n7oXfiKUkxkJyDHgPN8sGbTP2': 'HWA'
-  // PT MAT akan ditambahkan di sini setelah akunnya dibuat: 'UID_MAT': 'MAT'
+  // PT BDI dan PT NCS: tambahkan di sini setelah akun login mitranya dibuat, mis. 'UID_BDI': 'BDI'
 };
 let mitraSubmissions = [];
 let mitraCurrentRole = null; // 'approver' | 'company' | null
@@ -1277,7 +1276,7 @@ window.addEventListener('unhandledrejection', (e)=>{
 
 const AREA_OPTIONS = ["Area Front Loading Blok 4","Area Front Loading Blok 5","Area Hauling Barging","Area Jalan Hauling","Area Jalan Mining","Area Lab / Preparasi","Area Land Clearing","Area Mining / Blok 1","Area Mining / Blok 4","Area Mining / Blok 4-5","Area Timbangan & Stockpile","Disposal B & C","Disposal Blok 23","Gudang Logistik","Hauling Road KM 55-32","Jetty Keramat","Jetty Simpang Keramat","Kolam BBP 5-7","Kolam WP 5-7","Laboratorium & Preparasi","Land Clearing","Mining Road","Rumah Genset","Washing Plant 3-4","Washing Plant 5-7"];
 const LOKASI_OPTIONS = ["Blok 1","Blok 1 & 4","Blok 4","Blok 5","Blok 19","Disposal B & C","Disposal Blok 23","Gudang Logistik","Hauling Barging","JSK","Jalan Hauling","Jalan Mining","KM 09","KM 32-55","KM 48","Laboratorium","Land Clearing","Pos Checker","Pos Sungai Putih","R.Katanax","Ruang Preparasi","Rumah Genset","Tanggul WP 57","Tangki BBC","WP 3-4","WP 5-7"];
-const PIC_OPTIONS = ["HSE","Produksi","Project","Plant","QAQC","Lab","HRGA","Reklamasi","MPE","CSR Security","LA","Survey","Logistik","PT JUS","PT PIK","PT SIE","PT WWPI","PT WPK","PT MAT"];
+const PIC_OPTIONS = ["HSE","Produksi","Project","Plant","QAQC","Lab","HRGA","Reklamasi","MPE","CSR Security","LA","Survey","Logistik","PT JUS","PT PIK","PT SIE","PT WWPI","PT WPK","PT BDI","PT NCS"];
 const PIC_WA = {
   "HSE": [
     {name:"Dody Patah K", num:"081346845602"},
@@ -1347,9 +1346,6 @@ const PIC_WA = {
   ],
   "PT WPK": [
     {name:"Surya", num:"089628930775"}
-  ],
-  "PT MAT": [
-    {name:"Asif Akhsani", num:"087721613761"}
   ]
 };
 const PIC_GROUPS = {
@@ -1872,7 +1868,7 @@ const SG_COLLECTION = 'speedgun_records';
 const SG_SPEED_LIMIT = 60;
 const SG_TOLERANCE = 5;
 const SG_LOKASI_OPTIONS = ["Jl Mining","KM 18","KM 03 Mining","Simpang 3 WP 3-4","KM 45","KM 53","Jalan Barging","KM 56","KM 02 Mining"];
-const SG_PERUSAHAAN_OPTIONS = ["JUS","WWPI","SIE","HWA","PIK","WPK","MAT","Lainnya"];
+const SG_PERUSAHAAN_OPTIONS = ["JUS","WWPI","SIE","HWA","PIK","WPK","BNM","BDI","NCS","Lainnya"];
 
 let sgRecords = [];
 let sgEditingId = null;
@@ -1900,30 +1896,47 @@ function sgStatusBg(status){
   return status === 'PELANGGARAN' ? '#FBE4E4' : status === 'WASPADA' ? '#FBEFD4' : '#DDF0E3';
 }
 
-function renderSgStamp(){
-  const wrap = $('sgStampWrap');
-  const speedVal = parseFloat($('sg_kecepatan').value);
-  if(isNaN(speedVal)){
-    wrap.innerHTML = `<div class="stamp-empty">Isi kecepatan untuk melihat status</div>`;
-    return;
-  }
-  const status = computeSgStatus(speedVal);
-  wrap.innerHTML = `<div class="stamp" style="background:${sgStatusBg(status)};color:${sgStatusColor(status)};">
-    <div class="lvl">${speedVal} Km/h</div><div class="txt">${status}</div>
-  </div>`;
+function sgUpdateBadge(row){
+  const v = parseFloat(row.querySelector('.sg-s').value);
+  const badge = row.querySelector('.sg-badge');
+  if(isNaN(v)){ badge.style.display = 'none'; return; }
+  const st = computeSgStatus(v);
+  badge.style.display = 'block';
+  badge.style.background = sgStatusBg(st);
+  badge.style.color = sgStatusColor(st);
+  badge.textContent = v + ' Km/h — ' + st;
 }
-$('sg_kecepatan').addEventListener('input', renderSgStamp);
+function sgAddRow(unit, speed, focus){
+  const box = $('sgUnitRows');
+  const row = document.createElement('div');
+  row.className = 'sg-unit-row';
+  row.innerHTML = `<input type="text" class="sg-u" placeholder="No. unit, cth. DT.215" autocomplete="off">
+    <input type="number" class="sg-s" placeholder="Km/h" inputmode="numeric">
+    <button type="button" class="sg-rm" title="Hapus unit">✕</button>
+    <div class="sg-badge"></div>`;
+  row.querySelector('.sg-u').value = unit || '';
+  row.querySelector('.sg-s').value = (speed === undefined || speed === null) ? '' : speed;
+  row.querySelector('.sg-s').addEventListener('input', ()=> sgUpdateBadge(row));
+  row.querySelector('.sg-rm').addEventListener('click', ()=>{
+    if(box.children.length > 1){ row.remove(); } else { row.querySelector('.sg-u').value=''; row.querySelector('.sg-s').value=''; sgUpdateBadge(row); }
+  });
+  box.appendChild(row);
+  sgUpdateBadge(row);
+  if(focus) row.querySelector('.sg-u').focus();
+}
+function sgResetRows(){ $('sgUnitRows').innerHTML = ''; sgAddRow('', ''); }
+$('sgAddUnitBtn').addEventListener('click', ()=> sgAddRow('', '', true));
+sgResetRows();
 
 function resetSgForm(){
   $('sg_tanggal').value = '';
   $('sg_jam').value = '';
   $('sg_lokasi').value = '';
-  $('sg_unit').value = '';
   $('sg_perusahaan').value = '';
   $('sg_arah').value = 'K';
-  $('sg_kecepatan').value = '';
   $('sg_catatan').value = '';
-  renderSgStamp();
+  sgResetRows();
+  $('sgAddUnitBtn').style.display = '';
   sgEditingId = null;
   $('sgSubmitBtn').textContent = 'Simpan Data';
   $('sgCancelEditBtn').style.display = 'none';
@@ -1934,40 +1947,46 @@ function resetSgForm(){
 $('sgSubmitBtn').addEventListener('click', async ()=>{
   const tanggal = $('sg_tanggal').value;
   const lokasi = $('sg_lokasi').value.trim();
-  const unit = $('sg_unit').value.trim();
-  const speedRaw = $('sg_kecepatan').value;
   const pelaksana = $('sg_pelaksana').value.trim();
-
-  if(!tanggal || !lokasi || !unit || speedRaw === '' || !pelaksana){
+  const rows = [...document.querySelectorAll('#sgUnitRows .sg-unit-row')].map(r=>({
+    unit: r.querySelector('.sg-u').value.trim(),
+    speedRaw: r.querySelector('.sg-s').value
+  }));
+  const filled = rows.filter(r => r.unit || r.speedRaw !== '');
+  if(!tanggal || !lokasi || !pelaksana || filled.length === 0){
     showToast('Lengkapi minimal: Tanggal, Lokasi, No. Unit, Kecepatan, dan Pelaksana.');
     return;
   }
-  const kecepatan = parseFloat(speedRaw);
-  const status = computeSgStatus(kecepatan);
+  if(filled.some(r => !r.unit || r.speedRaw === '')){
+    showToast('Setiap unit harus punya No. Unit dan Kecepatan. Hapus baris yang tidak dipakai.');
+    return;
+  }
   const existing = sgEditingId ? sgRecords.find(r=>r.id===sgEditingId) : null;
-
-  const data = {
+  const base = {
     tanggal,
     jam: $('sg_jam').value,
     lokasi,
-    unit,
     perusahaan: $('sg_perusahaan').value,
     arah: $('sg_arah').value,
-    kecepatan,
-    status,
     catatan: $('sg_catatan').value.trim(),
-    pelaksana,
-    createdAt: existing ? existing.createdAt : Date.now()
+    pelaksana
   };
+  const now = Date.now();
 
   $('sgSubmitBtn').disabled = true;
   try{
     if(sgEditingId){
-      await db.collection(SG_COLLECTION).doc(sgEditingId).set(data);
+      const r0 = filled[0]; const kec = parseFloat(r0.speedRaw);
+      await db.collection(SG_COLLECTION).doc(sgEditingId).set({ ...base, unit: r0.unit, kecepatan: kec, status: computeSgStatus(kec), createdAt: existing ? existing.createdAt : now });
       showToast('Data berhasil diperbarui.');
     } else {
-      await db.collection(SG_COLLECTION).add(data);
-      showToast('Data tersimpan.');
+      const batch = db.batch();
+      filled.forEach((r, i)=>{
+        const kec = parseFloat(r.speedRaw);
+        batch.set(db.collection(SG_COLLECTION).doc(), { ...base, unit: r.unit, kecepatan: kec, status: computeSgStatus(kec), createdAt: now + i });
+      });
+      await batch.commit();
+      showToast(filled.length > 1 ? (filled.length + ' data unit tersimpan.') : 'Data tersimpan.');
     }
     resetSgForm();
   }catch(err){
@@ -2025,13 +2044,12 @@ function editSgEntry(id){
   $('sg_tanggal').value = r.tanggal || '';
   $('sg_jam').value = r.jam || '';
   $('sg_lokasi').value = r.lokasi || '';
-  $('sg_unit').value = r.unit || '';
   $('sg_perusahaan').value = r.perusahaan || '';
   $('sg_arah').value = r.arah || 'K';
-  $('sg_kecepatan').value = r.kecepatan;
   $('sg_catatan').value = r.catatan || '';
   $('sg_pelaksana').value = r.pelaksana || '';
-  renderSgStamp();
+  $('sgUnitRows').innerHTML = ''; sgAddRow(r.unit || '', r.kecepatan);
+  $('sgAddUnitBtn').style.display = 'none';
   $('sgSubmitBtn').textContent = 'Simpan Perubahan';
   $('sgCancelEditBtn').style.display = 'block';
   document.querySelectorAll('#sgTabs .tab').forEach(t=>t.classList.remove('active'));
@@ -2715,7 +2733,7 @@ const KIMPER_COUNTER = 'kimper_counter';
 const KIMPER_BASE_SEQ = { 2026: 180 };
 const KP_ROMAN = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'];
 const KP_DEFAULT_KEGIATAN = 'TEST TEORI DAN PRAKTEK DRIVER DAN OPERATOR';
-const KP_PERUSAHAAN = ['PT. CMI','PT. JUS','PT. SIE','PT. PIK','PT. WWPI','PT. WPK','PT. MAT','PT. BNM','PT. HWA','PT. DSA'];
+const KP_PERUSAHAAN = ['PT. CMI','PT. JUS','PT. SIE','PT. PIK','PT. WWPI','PT. WPK','PT. BNM','PT. HWA','PT. DSA','PT. BDI','PT. NCS'];
 const KP_GOLONGAN = ['SIM A','SIM BI','SIM BII','SIM BII Umum','SIO'];
 const KP_UNIT = ['Light Vehicle','Dump Truck','Excavator','Bulldozer','Wheel Loader','Motor Grader','Vibro Compactor','Water Truck','Fuel Truck'];
 const KP_DEFAULT_DIPERIKSA = { nama: 'Andi Fatawari DM', jabatan: 'Supervisor TC' };
