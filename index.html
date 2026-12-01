@@ -861,10 +861,17 @@
         </div>
       </div>
 
+      <label>Standar Kecepatan</label>
+      <select id="sg_standar">
+        <option value="60">60 Km/jam</option>
+        <option value="40">40 Km/jam</option>
+        <option value="15">15 Km/jam</option>
+      </select>
+
       <label>Sarana (No. Unit) &amp; Kecepatan Terukur (Km/h)</label>
       <div id="sgUnitRows"></div>
       <button type="button" class="sg-add-btn" id="sgAddUnitBtn">+ Tambah Unit</button>
-      <div class="hint">Standar: maksimal <span id="sgLimitText">60</span> Km/jam. Toleransi ±<span id="sgToleranceText">5</span> Km/jam (Waspada). Lebih dari itu otomatis Pelanggaran. Setiap unit tersimpan sebagai satu data pengukuran.</div>
+      <div class="hint">Standar terpilih: maksimal <span id="sgLimitText">60</span> Km/jam. Toleransi ±<span id="sgToleranceText">5</span> Km/jam (Waspada). Lebih dari itu otomatis Pelanggaran. Setiap unit tersimpan sebagai satu data pengukuran.</div>
 
       <label>Catatan (opsional)</label>
       <textarea id="sg_catatan" placeholder="cth. Surat sudah dikirim ke perusahaan terkait..."></textarea>
@@ -1876,7 +1883,6 @@ let sgChartInstances = {};
 
 populateDatalist2($('sgLokasiList'), SG_LOKASI_OPTIONS);
 populateSelect2($('sg_perusahaan'), SG_PERUSAHAAN_OPTIONS, "— Pilih Perusahaan —");
-$('sgLimitText').textContent = SG_SPEED_LIMIT;
 $('sgToleranceText').textContent = SG_TOLERANCE;
 
 function populateDatalist2(el, arr){ el.innerHTML = arr.map(v=>`<option value="${v}"></option>`).join(''); }
@@ -1884,9 +1890,11 @@ function populateSelect2(el, arr, placeholder){
   el.innerHTML = `<option value="">${placeholder}</option>` + arr.map(v=>`<option value="${v}">${v}</option>`).join('');
 }
 
-function computeSgStatus(speed){
-  if(speed > SG_SPEED_LIMIT + SG_TOLERANCE) return 'PELANGGARAN';
-  if(speed > SG_SPEED_LIMIT) return 'WASPADA';
+function sgCurrentStandar(){ return parseInt($('sg_standar').value,10) || SG_SPEED_LIMIT; }
+function computeSgStatus(speed, std){
+  const lim = std || sgCurrentStandar();
+  if(speed > lim + SG_TOLERANCE) return 'PELANGGARAN';
+  if(speed > lim) return 'WASPADA';
   return 'NORMAL';
 }
 function sgStatusColor(status){
@@ -1925,6 +1933,10 @@ function sgAddRow(unit, speed, focus){
   if(focus) row.querySelector('.sg-u').focus();
 }
 function sgResetRows(){ $('sgUnitRows').innerHTML = ''; sgAddRow('', ''); }
+$('sg_standar').addEventListener('change', ()=>{
+  $('sgLimitText').textContent = sgCurrentStandar();
+  document.querySelectorAll('#sgUnitRows .sg-unit-row').forEach(sgUpdateBadge);
+});
 $('sgAddUnitBtn').addEventListener('click', ()=> sgAddRow('', '', true));
 sgResetRows();
 
@@ -1934,6 +1946,8 @@ function resetSgForm(){
   $('sg_lokasi').value = '';
   $('sg_perusahaan').value = '';
   $('sg_arah').value = 'K';
+  $('sg_standar').value = '60';
+  $('sgLimitText').textContent = '60';
   $('sg_catatan').value = '';
   sgResetRows();
   $('sgAddUnitBtn').style.display = '';
@@ -1967,6 +1981,7 @@ $('sgSubmitBtn').addEventListener('click', async ()=>{
     jam: $('sg_jam').value,
     lokasi,
     perusahaan: $('sg_perusahaan').value,
+    standar: sgCurrentStandar(),
     arah: $('sg_arah').value,
     catatan: $('sg_catatan').value.trim(),
     pelaksana
@@ -1977,13 +1992,13 @@ $('sgSubmitBtn').addEventListener('click', async ()=>{
   try{
     if(sgEditingId){
       const r0 = filled[0]; const kec = parseFloat(r0.speedRaw);
-      await db.collection(SG_COLLECTION).doc(sgEditingId).set({ ...base, unit: r0.unit, kecepatan: kec, status: computeSgStatus(kec), createdAt: existing ? existing.createdAt : now });
+      await db.collection(SG_COLLECTION).doc(sgEditingId).set({ ...base, unit: r0.unit, kecepatan: kec, status: computeSgStatus(kec, base.standar), createdAt: existing ? existing.createdAt : now });
       showToast('Data berhasil diperbarui.');
     } else {
       const batch = db.batch();
       filled.forEach((r, i)=>{
         const kec = parseFloat(r.speedRaw);
-        batch.set(db.collection(SG_COLLECTION).doc(), { ...base, unit: r.unit, kecepatan: kec, status: computeSgStatus(kec), createdAt: now + i });
+        batch.set(db.collection(SG_COLLECTION).doc(), { ...base, unit: r.unit, kecepatan: kec, status: computeSgStatus(kec, base.standar), createdAt: now + i });
       });
       await batch.commit();
       showToast(filled.length > 1 ? (filled.length + ' data unit tersimpan.') : 'Data tersimpan.');
@@ -2024,7 +2039,7 @@ function renderSgTickets(){
         <span class="ticket-no">${r.tanggal || '-'} ${r.jam || ''} · ${r.arah || '-'}</span>
         <span class="ticket-status" style="background:${sgStatusBg(r.status)};color:${sgStatusColor(r.status)};">${r.status}</span>
       </div>
-      <div class="ticket-loc">${r.unit} ${r.perusahaan ? '('+r.perusahaan+')' : ''} — ${r.kecepatan} Km/h</div>
+      <div class="ticket-loc">${r.unit} ${r.perusahaan ? '('+r.perusahaan+')' : ''} — ${r.kecepatan} Km/h <span style="color:var(--muted,#6B7785);font-weight:500;">(standar ${r.standar||60})</span></div>
       <div class="ticket-txt">Lokasi: ${r.lokasi}${r.catatan ? ' · '+r.catatan : ''}</div>
       <div class="ticket-meta">
         <span>Pelaksana: ${r.pelaksana}</span>
@@ -2046,6 +2061,8 @@ function editSgEntry(id){
   $('sg_lokasi').value = r.lokasi || '';
   $('sg_perusahaan').value = r.perusahaan || '';
   $('sg_arah').value = r.arah || 'K';
+  $('sg_standar').value = String(r.standar || 60);
+  $('sgLimitText').textContent = r.standar || 60;
   $('sg_catatan').value = r.catatan || '';
   $('sg_pelaksana').value = r.pelaksana || '';
   $('sgUnitRows').innerHTML = ''; sgAddRow(r.unit || '', r.kecepatan);
@@ -2274,17 +2291,17 @@ $('sgExportBtn').addEventListener('click', async ()=>{
 
   // ===== SHEET 1: DATA MENTAH =====
   const wsData = wb.addWorksheet('Data Mentah');
-  const headers = ['No','Tanggal','Hari','Lokasi','Pelaksana Inspeksi','Sarana (No. Unit)','Perusahaan','Kecepatan (Km/h)','Arah','Jam','Status Kecepatan','Catatan','Bulan'];
+  const headers = ['No','Tanggal','Hari','Lokasi','Pelaksana Inspeksi','Sarana (No. Unit)','Perusahaan','Kecepatan (Km/h)','Standar (Km/h)','Arah','Jam','Status Kecepatan','Catatan','Bulan'];
   wsData.addRow(headers);
   wsData.getRow(1).font = { bold: true };
   wsData.getRow(1).alignment = { horizontal: 'center', vertical: 'middle' };
   sorted.forEach((r,i)=>{
     wsData.addRow([
       i+1, r.tanggal, hariFromTanggal(r.tanggal), r.lokasi, r.pelaksana, r.unit, r.perusahaan,
-      r.kecepatan, r.arah, r.jam, r.status, r.catatan, bulanFromTanggal(r.tanggal)
+      r.kecepatan, r.standar||60, r.arah, r.jam, r.status, r.catatan, bulanFromTanggal(r.tanggal)
     ]);
   });
-  wsData.columns = [{width:4},{width:12},{width:10},{width:18},{width:20},{width:14},{width:12},{width:14},{width:8},{width:10},{width:14},{width:30},{width:14}];
+  wsData.columns = [{width:4},{width:12},{width:10},{width:18},{width:20},{width:14},{width:12},{width:14},{width:14},{width:8},{width:10},{width:14},{width:30},{width:14}];
   wsData.eachRow(row=> row.alignment = { horizontal:'center', vertical: 'middle', wrapText: true });
 
   // ===== SHEET 2: ANALISA =====
