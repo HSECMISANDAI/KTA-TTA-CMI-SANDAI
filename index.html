@@ -4075,7 +4075,7 @@ function buildWaMessage(entry){
     '✅ Tindakan: ' + (entry.tindakan || '-'),
     '📅 Due Date: ' + (entry.dueDate || '-'),
     '🏷️ Kategori: ' + (entry.kategoriAABC || '-') + ' — ' + (entry.tingkatRisiko || '-'),
-    '👤 Dilaporkan oleh: ' + (entry.dibuatOleh || '-'),
+    '👤 PIC Temuan: ' + (picText(entry.pic) || '-'),
     entry.foto ? '📷 Foto terlampir (unduh & lampirkan manual di WhatsApp)' : null,
     '',
     'Mohon segera ditindaklanjuti. Terima kasih.'
@@ -4085,7 +4085,6 @@ function buildWaMessage(entry){
 
 function openWaModal(entry){
   const pics = Array.isArray(entry.pic) ? entry.pic : (entry.pic ? [entry.pic] : []);
-  if(pics.length === 0){ showToast('Tidak ada PIC yang dipilih untuk temuan ini.'); return; }
   const message = encodeURIComponent(buildWaMessage(entry));
   const groups = $('waGroups');
 
@@ -4094,16 +4093,15 @@ function openWaModal(entry){
     photoBtnHtml = `<button type="button" class="wa-photo-btn" id="waDownloadPhotoBtn">📷 Unduh Foto Temuan (lampirkan manual di WhatsApp)</button>`;
   }
 
-  groups.innerHTML = photoBtnHtml + pics.map(pic=>{
+  const allGroups = Object.values(PIC_GROUPS).flat();
+  const groupSectionHtml = `<div class="wa-group"><div class="wa-group-label">Grup HSE</div>` +
+    allGroups.map((g, gi)=>`<button type="button" class="wa-group-btn" data-gidx="${gi}">📋 Salin Pesan & Buka ${g.name}</button>`).join('') + `</div>`;
+
+  groups.innerHTML = photoBtnHtml + groupSectionHtml + pics.map(pic=>{
     const contacts = PIC_WA[pic] || [];
-    const picGroups = PIC_GROUPS[pic] || [];
+    const groupBtnsHtml = '';
 
-    let groupBtnsHtml = '';
-    if(picGroups.length > 0){
-      groupBtnsHtml = picGroups.map((g, gi)=>`<button type="button" class="wa-group-btn" data-pic="${pic}" data-gidx="${gi}">📋 Salin Pesan & Buka ${g.name}</button>`).join('');
-    }
-
-    if(contacts.length === 0 && picGroups.length === 0){
+    if(contacts.length === 0){
       return `<div class="wa-group"><div class="wa-group-label">${pic}</div><div style="font-size:12px;color:var(--ink-soft);">Nomor/grup WA belum terdaftar untuk PIC ini.</div></div>`;
     }
     const btns = contacts.map(c=>{
@@ -4117,9 +4115,8 @@ function openWaModal(entry){
 
   document.querySelectorAll('.wa-group-btn').forEach(btn=>{
     btn.addEventListener('click', async ()=>{
-      const pic = btn.dataset.pic;
       const gidx = parseInt(btn.dataset.gidx, 10);
-      const group = (PIC_GROUPS[pic] || [])[gidx];
+      const group = allGroups[gidx];
       if(!group) return;
       const plainMessage = buildWaMessage(entry);
       try{
