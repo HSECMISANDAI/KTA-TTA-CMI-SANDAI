@@ -376,7 +376,7 @@
   .toast{
     position:fixed;bottom:22px;left:50%;transform:translateX(-50%);
     background:var(--steel);color:#fff;padding:11px 18px;border-radius:3px;
-    font-size:13px;font-weight:500;z-index:50;opacity:0;transition:opacity .25s;
+    font-size:13px;font-weight:500;z-index:300;opacity:0;transition:opacity .25s;
     border-left:4px solid var(--hazard);max-width:80%;text-align:center;
   }
   .toast.show{opacity:1;}
@@ -4161,9 +4161,18 @@ function openWaModal(entry){
   });
 
   $('waTelegramBtn').addEventListener('click', async ()=>{
-    showToast('Mengirim ke Telegram...');
-    const r = await sendTemuanToTelegram(entry);
-    showToast(r && r.ok ? 'Terkirim ke Telegram ✅' : 'Gagal kirim ke Telegram: ' + ((r && r.description) || 'error'));
+    const b = $('waTelegramBtn');
+    const label = b.textContent;
+    b.disabled = true; b.textContent = '⏳ Mengirim ke Telegram...';
+    let r = await sendTemuanToTelegram(entry);
+    if((!r || !r.ok) && entry.foto){
+      // coba lagi tanpa foto agar pesan tetap sampai
+      const r2 = await sendTemuanToTelegram({ ...entry, foto: null });
+      if(r2 && r2.ok){ b.textContent = '⚠️ Terkirim tanpa foto (foto gagal: ' + ((r && r.description) || 'error') + ')'; b.disabled = false; return; }
+    }
+    if(r && r.ok){ b.textContent = '✅ Terkirim ke Telegram'; }
+    else { b.textContent = '❌ Gagal: ' + ((r && r.description) || 'error') + ' — tap untuk coba lagi'; console.warn('Telegram gagal:', r); }
+    b.disabled = false;
   });
 
   if(entry.foto){
