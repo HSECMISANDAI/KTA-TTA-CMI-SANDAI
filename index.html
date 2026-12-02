@@ -1695,6 +1695,36 @@ async function sendToTelegram(post){
   }
 }
 
+// Kirim temuan KTA-TTA (format sama dengan pesan WA) + foto ke Telegram
+function buildTgTemuanMessage(entry){
+  return buildWaMessage(entry)
+    .replace(/\*/g,'')
+    .replace('📷 Foto terlampir (unduh & lampirkan manual di WhatsApp)','📷 Foto terlampir');
+}
+async function sendTemuanToTelegram(entry){
+  if(!isTelegramConfigured()) return { ok:false, description:'Telegram belum dikonfigurasi.' };
+  const text = buildTgTemuanMessage(entry);
+  try{
+    if(entry.foto){
+      const blob = await (await fetch(entry.foto)).blob();
+      const fd = new FormData();
+      fd.append('chat_id', TELEGRAM_CHANNEL_ID);
+      fd.append('photo', blob, 'temuan.jpg');
+      const short = text.length <= 1000;
+      if(short) fd.append('caption', text);
+      const r1 = await (await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendPhoto`, { method:'POST', body: fd })).json();
+      if(short || !r1.ok) return r1;
+    }
+    return await (await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+      method:'POST', headers:{ 'Content-Type':'application/json' },
+      body: JSON.stringify({ chat_id: TELEGRAM_CHANNEL_ID, text: truncate(text, 4000) })
+    })).json();
+  }catch(err){
+    console.error('Gagal kirim temuan ke Telegram:', err);
+    return { ok:false, description:String(err) };
+  }
+}
+
 // Notifikasi teks sederhana (tanpa foto) ke channel HSE — dipakai untuk
 // notifikasi temuan KTA-TTA baru & pengajuan Mitra Kerja baru.
 async function sendTelegramNotifText(text){
@@ -4028,9 +4058,9 @@ $('submitBtn').addEventListener('click', async ()=>{
       await db.collection(COLLECTION).add(data);
       showToast('Temuan tersimpan.');
       if(isTelegramConfigured()){
-        sendTelegramNotifText(
-          `🆕 TEMUAN KTA-TTA BARU\n\n📍 Lokasi: ${data.lokasi || '-'}${data.area ? ' ('+data.area+')' : ''}\n⚠️ Temuan: ${data.temuan || '-'}\n🏷️ Kategori: ${data.kategoriAABC || '-'} — ${data.tingkatRisiko || '-'}\n👤 Oleh: ${data.dibuatOleh || '-'}\n\nCek detail di aplikasi CITA Mobile.`
-        );
+        sendTemuanToTelegram(data).then(r=>{
+          showToast(r && r.ok ? 'Temuan terkirim otomatis ke Telegram ✅' : 'Temuan tersimpan, tapi gagal kirim ke Telegram.');
+        });
       }
     }
     saveDibuatOleh(dibuatOleh);
@@ -4093,11 +4123,12 @@ function openWaModal(entry){
     photoBtnHtml = `<button type="button" class="wa-photo-btn" id="waDownloadPhotoBtn">📷 Unduh Foto Temuan (lampirkan manual di WhatsApp)</button>`;
   }
 
+  const tgBtnHtml = `<button type="button" class="wa-photo-btn" id="waTelegramBtn" style="background:#229ED9;color:#fff;">✈️ Kirim ulang ke Telegram (+ foto)</button>`;
   const allGroups = Object.values(PIC_GROUPS).flat();
   const groupSectionHtml = `<div class="wa-group"><div class="wa-group-label">Grup HSE</div>` +
     allGroups.map((g, gi)=>`<button type="button" class="wa-group-btn" data-gidx="${gi}">📋 Salin Pesan & Buka ${g.name}</button>`).join('') + `</div>`;
 
-  groups.innerHTML = photoBtnHtml + groupSectionHtml + pics.map(pic=>{
+  groups.innerHTML = photoBtnHtml + tgBtnHtml + groupSectionHtml + pics.map(pic=>{
     const contacts = PIC_WA[pic] || [];
     const groupBtnsHtml = '';
 
@@ -4127,6 +4158,12 @@ function openWaModal(entry){
       }
       window.open(group.link, '_blank');
     });
+  });
+
+  $('waTelegramBtn').addEventListener('click', async ()=>{
+    showToast('Mengirim ke Telegram...');
+    const r = await sendTemuanToTelegram(entry);
+    showToast(r && r.ok ? 'Terkirim ke Telegram ✅' : 'Gagal kirim ke Telegram: ' + ((r && r.description) || 'error'));
   });
 
   if(entry.foto){
