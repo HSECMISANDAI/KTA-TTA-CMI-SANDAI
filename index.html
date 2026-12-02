@@ -1645,54 +1645,36 @@ $('removePhotoBtn').addEventListener('click', clearPhotoPreview);
 const BLAST_COLLECTION = 'cita_blast_posts';
 
 // ====== TELEGRAM (CITA Blast auto-post ke channel) ======
-// Ganti dua nilai ini setelah Bot & Channel Telegram selesai dibuat.
-const TELEGRAM_BOT_TOKEN = '8983229444:AAEzKGVxTpHNKaYtWdpA9kX1zMq9VdmZstU';
-const TELEGRAM_CHANNEL_ID = '@CitaBlast_HSESandai';
+// Pengiriman lewat Google Apps Script (token bot disimpan di Apps Script, TIDAK di aplikasi ini).
+// Isi TELEGRAM_PROXY_URL dengan URL Web App Apps Script (lihat file telegram_proxy.gs).
+const TELEGRAM_PROXY_URL = '';
+const TELEGRAM_PROXY_KEY = 'cita-sandai';   // harus sama dengan KUNCI di Script Properties
 
-function isTelegramConfigured(){
-  return TELEGRAM_BOT_TOKEN && !TELEGRAM_BOT_TOKEN.startsWith('GANTI_') &&
-         TELEGRAM_CHANNEL_ID && !TELEGRAM_CHANNEL_ID.startsWith('GANTI_');
-}
+function isTelegramConfigured(){ return !!TELEGRAM_PROXY_URL; }
 
 function truncate(str, max){
   if(!str) return '';
   return str.length > max ? str.slice(0, max - 1) + '…' : str;
 }
 
-async function sendToTelegram(post){
-  if(!isTelegramConfigured()){
-    return { ok: false, description: 'Telegram belum dikonfigurasi.' };
-  }
-  const caption = truncate(
-    `📢 ${post.judul}\n\n${post.caption || ''}\n\n— ${post.kategori} · KTA-TTA Site Sandai`,
-    1000
-  );
-
+async function tgProxySend(text, photoDataUrl){
+  if(!isTelegramConfigured()) return { ok:false, description:'Telegram belum dikonfigurasi (TELEGRAM_PROXY_URL kosong).' };
   try{
-    if(post.foto){
-      const resp = await fetch(post.foto);
-      const blob = await resp.blob();
-      const formData = new FormData();
-      formData.append('chat_id', TELEGRAM_CHANNEL_ID);
-      formData.append('caption', caption);
-      formData.append('photo', blob, 'poster.jpg');
-      const tgRes = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendPhoto`, {
-        method: 'POST',
-        body: formData
-      });
-      return await tgRes.json();
-    } else {
-      const tgRes = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ chat_id: TELEGRAM_CHANNEL_ID, text: caption })
-      });
-      return await tgRes.json();
-    }
+    const res = await fetch(TELEGRAM_PROXY_URL, {
+      method:'POST',
+      headers:{ 'Content-Type':'text/plain;charset=utf-8' },
+      body: JSON.stringify({ key: TELEGRAM_PROXY_KEY, text: text || '', photo: photoDataUrl || null })
+    });
+    return await res.json();
   }catch(err){
-    console.error('Gagal kirim ke Telegram:', err);
-    return { ok: false, description: String(err) };
+    console.error('Gagal menghubungi proxy Telegram:', err);
+    return { ok:false, description:String(err) };
   }
+}
+
+async function sendToTelegram(post){
+  const caption = truncate(`📢 ${post.judul}\n\n${post.caption || ''}\n\n— ${post.kategori} · KTA-TTA Site Sandai`, 1000);
+  return tgProxySend(caption, post.foto || null);
 }
 
 // Kirim temuan KTA-TTA (format sama dengan pesan WA) + foto ke Telegram
@@ -1702,44 +1684,12 @@ function buildTgTemuanMessage(entry){
     .replace('📷 Foto terlampir (unduh & lampirkan manual di WhatsApp)','📷 Foto terlampir');
 }
 async function sendTemuanToTelegram(entry){
-  if(!isTelegramConfigured()) return { ok:false, description:'Telegram belum dikonfigurasi.' };
-  const text = buildTgTemuanMessage(entry);
-  try{
-    if(entry.foto){
-      const blob = await (await fetch(entry.foto)).blob();
-      const fd = new FormData();
-      fd.append('chat_id', TELEGRAM_CHANNEL_ID);
-      fd.append('photo', blob, 'temuan.jpg');
-      const short = text.length <= 1000;
-      if(short) fd.append('caption', text);
-      const r1 = await (await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendPhoto`, { method:'POST', body: fd })).json();
-      if(short || !r1.ok) return r1;
-    }
-    return await (await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
-      method:'POST', headers:{ 'Content-Type':'application/json' },
-      body: JSON.stringify({ chat_id: TELEGRAM_CHANNEL_ID, text: truncate(text, 4000) })
-    })).json();
-  }catch(err){
-    console.error('Gagal kirim temuan ke Telegram:', err);
-    return { ok:false, description:String(err) };
-  }
+  return tgProxySend(buildTgTemuanMessage(entry), entry.foto || null);
 }
 
-// Notifikasi teks sederhana (tanpa foto) ke channel HSE — dipakai untuk
-// notifikasi temuan KTA-TTA baru & pengajuan Mitra Kerja baru.
+// Notifikasi teks sederhana (tanpa foto) ke channel HSE
 async function sendTelegramNotifText(text){
-  if(!isTelegramConfigured()) return { ok: false, description: 'Telegram belum dikonfigurasi.' };
-  try{
-    const tgRes = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: TELEGRAM_CHANNEL_ID, text: truncate(text, 1000) })
-    });
-    return await tgRes.json();
-  }catch(err){
-    console.error('Gagal kirim notifikasi Telegram:', err);
-    return { ok: false, description: String(err) };
-  }
+  return tgProxySend(truncate(text, 1000), null);
 }
 let blastPosts = [];
 let blCurrentPhotoDataUrl = null;
@@ -4126,7 +4076,7 @@ function openWaModal(entry){
   const tgBtnHtml = `<button type="button" class="wa-photo-btn" id="waTelegramBtn" style="background:#229ED9;color:#fff;">✈️ Kirim ulang ke Telegram (+ foto)</button>`;
   const shareBtnHtml = `<button type="button" class="wa-photo-btn" id="waShareBtn" style="background:#25D366;color:#fff;">📤 Bagikan ke WhatsApp (+ foto) — pilih grup</button>`;
   const allGroups = Object.values(PIC_GROUPS).flat();
-  const groupSectionHtml = `<div class="wa-group"><div class="wa-group-label">Grup HSE</div>` +
+  const groupSectionHtml = `<div class="wa-group"><div class="wa-group-label">Grup HSE</div><button type="button" class="wa-photo-btn" id="waCopyOnlyBtn" style="background:#0B1E33;color:#fff;">📋 Salin Pesan Saja (lalu tempel manual di grup HSE)</button>` +
     allGroups.map((g, gi)=>`<button type="button" class="wa-group-btn" data-gidx="${gi}">📋 Salin Pesan & Buka ${g.name}</button>`).join('') + `</div>`;
 
   groups.innerHTML = shareBtnHtml + photoBtnHtml + tgBtnHtml + groupSectionHtml + pics.map(pic=>{
@@ -4170,6 +4120,12 @@ function openWaModal(entry){
       if(!w) window.location.href = group.link;
       setTimeout(()=>{ btn.textContent = orig; }, 4000);
     });
+  });
+
+  $('waCopyOnlyBtn').addEventListener('click', ()=>{
+    const b = $('waCopyOnlyBtn');
+    const ok = copyTextSync(buildWaMessage(entry));
+    b.textContent = ok ? '✅ Pesan disalin — buka grup HSE di WhatsApp, lalu tempel' : '⚠️ Gagal menyalin';
   });
 
   const shareBtn = $('waShareBtn');
