@@ -1154,19 +1154,28 @@
       <input type="text" id="cm_lokasi" list="cmLokasiList" placeholder="Pilih / ketik lokasi">
       <datalist id="cmLokasiList"></datalist>
       <hr class="tear">
-      <div class="section-label">Checklist Standar Unit</div>
-      <div class="cm-bar"><span id="cmCount"></span><button type="button" id="cmAllClose" class="cm-all">Tandai sisanya Close</button></div>
-      <div id="cmItems"></div>
-      <div class="hint">Close = sesuai standar. Open = tidak sesuai; setelah disimpan Anda langsung diarahkan ke form PICA Temuan.</div>
+      <div class="section-label">Hasil Commissioning</div>
+      <div class="cm-btns" style="margin-bottom:10px;">
+        <button type="button" class="cm-b c" id="cmHasilL" style="padding:14px;">✅ LULUS</button>
+        <button type="button" class="cm-b o" id="cmHasilT" style="padding:14px;">❌ TIDAK LULUS</button>
+      </div>
+      <div id="cmChecklistWrap" style="display:none;">
+        <div class="section-label">Checklist Standar Unit — pilih yang tidak sesuai</div>
+        <div class="cm-bar"><span id="cmCount"></span><span></span></div>
+        <div id="cmItems"></div>
+        <div class="hint">Tap <b>Open</b> pada item yang tidak sesuai standar (item lain dianggap sesuai). Setelah disimpan Anda langsung diarahkan ke form PICA Temuan.</div>
+      </div>
       <button type="button" class="submit-btn" id="cmSubmitBtn" style="background:#0E7490;">Simpan Commissioning</button>
     </div>
 
     <div class="view" id="view-cm-riwayat">
-      <div class="section-label">Export PICA Temuan Commissioning (1 sheet per unit)</div>
+      <div class="section-label">Export PICA Temuan Commissioning (file terpisah dari KTA-TTA)</div>
       <div class="row2">
         <div><label>Dari Tanggal</label><input type="date" id="cmExpFrom"></div>
         <div><label>Sampai Tanggal</label><input type="date" id="cmExpTo"></div>
       </div>
+      <label>Pisahkan sheet per</label>
+      <select id="cmExpGroup"><option value="tanggal">Hari pelaksanaan (1 sheet per tanggal)</option><option value="unit">Unit (1 sheet per unit)</option></select>
       <button type="button" class="export-btn" id="cmExportBtn" style="margin-top:12px;width:100%;">Export ke Excel (.xlsx)</button>
       <hr class="tear">
       <div class="section-label">Update Database Excel (Dashboard Komisioning)</div>
@@ -1352,7 +1361,7 @@ window.addEventListener('unhandledrejection', (e)=>{
 
 const AREA_OPTIONS = ["Area Front Loading Blok 4","Area Front Loading Blok 5","Area Hauling Barging","Area Jalan Hauling","Area Jalan Mining","Area Lab / Preparasi","Area Land Clearing","Area Mining / Blok 1","Area Mining / Blok 4","Area Mining / Blok 4-5","Area Timbangan & Stockpile","Disposal B & C","Disposal Blok 23","Gudang Logistik","Hauling Road KM 55-32","Jetty Keramat","Jetty Simpang Keramat","Kolam BBP 5-7","Kolam WP 5-7","Laboratorium & Preparasi","Land Clearing","Mining Road","Rumah Genset","Washing Plant 3-4","Washing Plant 5-7"];
 const LOKASI_OPTIONS = ["Blok 1","Blok 1 & 4","Blok 4","Blok 5","Blok 19","Disposal B & C","Disposal Blok 23","Gudang Logistik","Hauling Barging","JSK","Jalan Hauling","Jalan Mining","KM 09","KM 32-55","KM 48","Laboratorium","Land Clearing","Pos Checker","Pos Sungai Putih","R.Katanax","Ruang Preparasi","Rumah Genset","Tanggul WP 57","Tangki BBC","WP 3-4","WP 5-7"];
-const PIC_OPTIONS = ["HSE","Produksi","Project","Plant","QAQC","Lab","HRGA","Reklamasi","MPE","CSR Security","LA","Survey","Logistik","PT JUS","PT PIK","PT SIE","PT WWPI","PT WPK","PT BDI","PT NCS"];
+const PIC_OPTIONS = ["HSE","Produksi","Project","Plant","QAQC","Lab","HRGA","Reklamasi","MPE","CSR Security","LA","Survey","Logistik","PT JUS","PT PIK","PT SIE","PT WWPI","PT WPK","PT HWA","PT BNM","PT DSA","PT BDI","PT NCS"];
 const PIC_WA = {
   "HSE": [
     {name:"Dody Patah K", num:"081346845602"},
@@ -1663,19 +1672,27 @@ let entries = [];
 let currentPhotoDataUrl = null;
 let photoExplicitlyRemoved = false;
 
-function compressImage(file, maxWidth, quality){
+// Kompres otomatis: mulai dari lebar & kualitas yang diminta, lalu diperkecil bertahap
+// (kualitas turun dulu, lalu resolusi) sampai ukuran <= maxKB agar muat di dokumen Firestore (batas 1 MB).
+function compressImage(file, maxWidth, quality, maxKB){
+  maxKB = maxKB || 450;
   return new Promise((resolve, reject)=>{
     const reader = new FileReader();
     reader.onload = (e)=>{
       const img = new Image();
       img.onload = ()=>{
-        const scale = Math.min(1, maxWidth / img.width);
-        const w = Math.round(img.width * scale);
-        const h = Math.round(img.height * scale);
-        const canvas = document.createElement('canvas');
-        canvas.width = w; canvas.height = h;
-        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-        resolve(canvas.toDataURL('image/jpeg', quality));
+        let scale = Math.min(1, maxWidth / img.width), q = quality, out = '';
+        for(let i = 0; i < 10; i++){
+          const w = Math.max(1, Math.round(img.width * scale));
+          const h = Math.max(1, Math.round(img.height * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w; canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          out = canvas.toDataURL('image/jpeg', q);
+          if((out.length * 0.75) / 1024 <= maxKB) break;
+          if(q > 0.45) q = Math.max(0.4, q - 0.1); else scale *= 0.8;
+        }
+        resolve(out);
       };
       img.onerror = reject;
       img.src = e.target.result;
@@ -1827,6 +1844,8 @@ $('blSubmitBtn').addEventListener('click', async ()=>{
           showToast('Poster tersimpan, tapi gagal kirim ke Telegram.');
         }
       });
+    } else {
+      showToast('Poster tersimpan. Pengiriman Telegram belum aktif (URL proxy belum diisi).');
     }
   }catch(err){
     console.error(err);
@@ -2083,6 +2102,9 @@ db.collection(SG_COLLECTION).onSnapshot(
   (error) => console.error(error)
 );
 
+const sgOpenDates = new Set();
+let sgDatesInit = false;
+function sgToggleDate(d){ if(sgOpenDates.has(d)) sgOpenDates.delete(d); else sgOpenDates.add(d); renderSgTickets(); }
 function renderSgTickets(){
   $('sgClearBtn').style.display = isAdminUser() ? 'block' : 'none';
   const list = $('sgTicketList');
@@ -2090,24 +2112,46 @@ function renderSgTickets(){
     list.innerHTML = `<div class="empty-state"><div class="big">🚨</div>Belum ada data pengukuran.<br>Isi form di tab "Input Baru".</div>`;
     return;
   }
-  const sorted = [...sgRecords].sort((a,b)=>b.createdAt-a.createdAt);
-  list.innerHTML = sorted.map(r=>{
-    const badgeClass = r.status === 'PELANGGARAN' ? 'open' : r.status === 'WASPADA' ? 'open' : 'close';
+  // Kelompokkan per tanggal pelaksanaan
+  const byDate = {};
+  sgRecords.forEach(r=>{ const k = r.tanggal || '-'; (byDate[k] = byDate[k] || []).push(r); });
+  const dates = Object.keys(byDate).sort().reverse();
+  if(!sgDatesInit && dates.length){ sgOpenDates.add(dates[0]); sgDatesInit = true; }   // tanggal terbaru terbuka
+  list.innerHTML = dates.map(d=>{
+    const rs = byDate[d].sort((a,b)=> (b.jam||'').localeCompare(a.jam||'') || b.createdAt - a.createdAt);
+    const vio = rs.filter(r=>r.status==='PELANGGARAN').length, wasp = rs.filter(r=>r.status==='WASPADA').length, norm = rs.length - vio - wasp;
+    const lokasi = [...new Set(rs.map(r=>r.lokasi).filter(Boolean))];
+    const pel = [...new Set(rs.map(r=>r.pelaksana).filter(Boolean))];
+    const open = sgOpenDates.has(d);
+    const worst = vio ? 'PELANGGARAN' : wasp ? 'WASPADA' : 'NORMAL';
+    const hari = d !== '-' ? ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'][new Date(d + 'T00:00:00').getDay()] + ', ' : '';
+    const chip = (n, lbl, st)=> n ? `<span class="ticket-status" style="background:${sgStatusBg(st)};color:${sgStatusColor(st)};margin-right:4px;">${n} ${lbl}</span>` : '';
+    const rows = open ? `<div style="margin-top:10px;border-top:1px dashed var(--line);">` + rs.map(r=>`
+      <div style="padding:8px 0;border-bottom:1px solid var(--line);border-left:4px solid ${sgStatusColor(r.status)};padding-left:8px;margin-top:6px;">
+        <div class="ticket-top" style="margin-bottom:2px;">
+          <span class="ticket-no">${r.jam || '--:--'} · ${r.arah || '-'}</span>
+          <span class="ticket-status" style="background:${sgStatusBg(r.status)};color:${sgStatusColor(r.status)};">${r.status}</span>
+        </div>
+        <div style="font-weight:700;font-size:14px;">${r.unit}${r.perusahaan ? ' ('+r.perusahaan+')' : ''} — ${r.kecepatan} Km/h <span style="color:#6B7785;font-weight:500;">(standar ${r.standar||60})</span></div>
+        <div class="ticket-txt" style="font-size:12.5px;">${r.lokasi || '-'}${r.catatan ? ' · '+r.catatan : ''}</div>
+        <div class="ticket-actions" style="margin-top:4px;">
+          <button onclick="editSgEntry('${r.id}')">Edit</button>
+          ${isAdminUser() ? `<button class="del" onclick="deleteSgEntry('${r.id}')">Hapus</button>` : ''}
+        </div>
+      </div>`).join('') + `</div>` : '';
     return `
-    <div class="ticket" style="border-left-color:${sgStatusColor(r.status)};">
-      <div class="ticket-top">
-        <span class="ticket-no">${r.tanggal || '-'} ${r.jam || ''} · ${r.arah || '-'}</span>
-        <span class="ticket-status" style="background:${sgStatusBg(r.status)};color:${sgStatusColor(r.status)};">${r.status}</span>
+    <div class="ticket" style="border-left-color:${sgStatusColor(worst)};">
+      <div class="ticket-top" style="cursor:pointer;" onclick="sgToggleDate('${d}')">
+        <span class="ticket-no" style="font-size:14px;font-weight:700;">${hari}${d}</span>
+        <span style="font-size:18px;color:#6B7785;">${open ? '▾' : '▸'}</span>
       </div>
-      <div class="ticket-loc">${r.unit} ${r.perusahaan ? '('+r.perusahaan+')' : ''} — ${r.kecepatan} Km/h <span style="color:var(--muted,#6B7785);font-weight:500;">(standar ${r.standar||60})</span></div>
-      <div class="ticket-txt">Lokasi: ${r.lokasi}${r.catatan ? ' · '+r.catatan : ''}</div>
-      <div class="ticket-meta">
-        <span>Pelaksana: ${r.pelaksana}</span>
+      <div style="cursor:pointer;margin-top:4px;" onclick="sgToggleDate('${d}')">
+        <div class="ticket-loc" style="margin-bottom:4px;">${rs.length} unit diukur</div>
+        <div>${chip(vio,'Pelanggaran','PELANGGARAN')}${chip(wasp,'Waspada','WASPADA')}${chip(norm,'Normal','NORMAL')}</div>
+        <div class="ticket-txt" style="margin-top:4px;font-size:12.5px;">Lokasi: ${lokasi.join(', ') || '-'}</div>
+        <div class="ticket-meta"><span>Pelaksana: ${pel.join(', ') || '-'}</span></div>
       </div>
-      <div class="ticket-actions">
-        <button onclick="editSgEntry('${r.id}')">Edit</button>
-        ${isAdminUser() ? `<button class="del" onclick="deleteSgEntry('${r.id}')">Hapus</button>` : ''}
-      </div>
+      ${rows}
     </div>`;
   }).join('');
 }
@@ -4095,6 +4139,8 @@ $('submitBtn').addEventListener('click', async ()=>{
         sendTemuanToTelegram(data).then(r=>{
           showToast(r && r.ok ? 'Temuan terkirim otomatis ke Telegram ✅' : 'Temuan tersimpan, tapi gagal kirim ke Telegram.');
         });
+      } else {
+        console.warn('Telegram belum aktif: TELEGRAM_PROXY_URL kosong.');
       }
     }
     saveDibuatOleh(dibuatOleh);
@@ -4291,7 +4337,7 @@ function renderTickets(){
     return `
     <div class="ticket" data-r="${e.kategoriAABC}">
       <div class="ticket-top">
-        <span class="ticket-no">${e.tanggalPelaksanaan || 'Tanpa tanggal'} · ${e.kategoriAABC}</span>
+        <span class="ticket-no">${e.tanggalPelaksanaan || 'Tanpa tanggal'} · ${e.kategoriAABC}${e.sumber==='commissioning' ? ' · 🔧 Commissioning ' + (e.unit||'') : ''}</span>
         <span class="ticket-status ${e.status.toLowerCase()}">${e.status}</span>
       </div>
       <div class="ticket-loc">${e.lokasi}${e.area ? ' — '+e.area : ''}</div>
@@ -4590,9 +4636,11 @@ function baseChartOpts(horizontal){
 }
 
 $('exportBtn').addEventListener('click', async ()=>{
-  if(entries.length===0){ showToast('Belum ada data untuk di-export.'); return; }
+  // Temuan hasil Commissioning punya Excel sendiri (menu Commissioning) — tidak ikut di export KTA-TTA
+  const ktaOnly = entries.filter(e=>e.sumber !== 'commissioning');
+  if(ktaOnly.length===0){ showToast('Belum ada data untuk di-export.'); return; }
   showToast('Menyiapkan file Excel...');
-  const sorted = [...entries].sort((a,b)=>a.createdAt-b.createdAt);
+  const sorted = [...ktaOnly].sort((a,b)=>a.createdAt-b.createdAt);
   const dateStr = new Date().toISOString().slice(0,10);
 
   const wb = new ExcelJS.Workbook();
@@ -4783,6 +4831,8 @@ let cmRecords = [];
 let cmUnsub = null;
 let pendingCm = null;  // tautan commissioning -> PICA yang sedang diisi
 
+// Tanggal lokal perangkat (bukan UTC) — agar dini hari WIB tidak mundur ke hari sebelumnya
+function cmLocalDate(d){ return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
 function cmEsc(s){ return String(s==null?'':s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 
 populateSelect2($('cm_perusahaan'), CM_PERUSAHAAN, '— Pilih Perusahaan —');
@@ -4810,26 +4860,35 @@ function cmRenderItems(){
   cmUpdateCount();
 }
 function cmUpdateCount(){
-  const n = cmItems.length, filled = cmItems.filter(i=>i.s).length, open = cmItems.filter(i=>i.s==='O').length;
-  $('cmCount').innerHTML = n ? `Terisi <b>${filled}/${n}</b> · Open <b style="color:var(--extreme);">${open}</b>` : '';
+  const n = cmItems.length, open = cmItems.filter(i=>i.s==='O').length;
+  $('cmCount').innerHTML = n ? `Item Open: <b style="color:var(--extreme);">${open}</b> dari ${n}` : '';
 }
 $('cmItems').addEventListener('click', e=>{
   const b = e.target.closest('.cm-b'); if(!b) return;
   const it = cmItems[parseInt(b.dataset.i,10)]; if(!it) return;
-  it.s = b.dataset.v;
-  if(it.s==='C') it.c = '';
+  it.s = (it.s === b.dataset.v) ? null : b.dataset.v;
+  if(it.s !== 'O') it.c = '';
   cmRenderItems();
 });
 $('cmItems').addEventListener('input', e=>{
   if(e.target.classList.contains('cm-note')){ const it = cmItems[parseInt(e.target.dataset.i,10)]; if(it) it.c = e.target.value; }
 });
 $('cm_jenis').addEventListener('change', cmBuildItems);
-$('cmAllClose').addEventListener('click', ()=>{ cmItems.forEach(i=>{ if(!i.s) i.s='C'; }); cmRenderItems(); });
+let cmHasil = null;   // 'L' = lulus, 'T' = tidak lulus
+function cmSetHasil(h){
+  cmHasil = h;
+  $('cmHasilL').classList.toggle('on', h === 'L');
+  $('cmHasilT').classList.toggle('on', h === 'T');
+  $('cmChecklistWrap').style.display = h === 'T' ? '' : 'none';
+  if(h === 'T') cmRenderItems();
+}
+$('cmHasilL').addEventListener('click', ()=> cmSetHasil('L'));
+$('cmHasilT').addEventListener('click', ()=> cmSetHasil('T'));
 
 function cmResetForm(){
-  $('cm_tanggal').value = new Date().toISOString().slice(0,10);
+  $('cm_tanggal').value = cmLocalDate(new Date());
   ['cm_perusahaan','cm_jenis','cm_unit','cm_lokasi','cm_merek','cm_tahun'].forEach(id=>$(id).value='');
-  cmItems = []; cmRenderItems();
+  cmItems = []; cmRenderItems(); cmSetHasil(null);
 }
 
 function openCommissioningModule(){
@@ -4872,9 +4931,9 @@ $('cmSubmitBtn').addEventListener('click', async ()=>{
   const tanggal = $('cm_tanggal').value, perusahaan = $('cm_perusahaan').value, jenisUnit = $('cm_jenis').value;
   const noUnit = $('cm_unit').value.trim().toUpperCase(), lokasi = $('cm_lokasi').value.trim();
   if(!tanggal || !perusahaan || !jenisUnit || !noUnit){ showToast('Lengkapi Tanggal, Perusahaan, Jenis Unit, dan No. Unit.'); return; }
-  const belum = cmItems.filter(i=>!i.s).length;
-  if(belum > 0){ showToast(belum + ' item checklist belum dipilih Close / Open.'); return; }
-  const items = cmItems.map((i,idx)=>({ no:idx+1, item:i.t, status: i.s==='O' ? 'Open' : 'Close', catatan: i.c.trim() }));
+  if(!cmHasil){ showToast('Pilih hasil commissioning: LULUS atau TIDAK LULUS.'); return; }
+  if(cmHasil === 'T' && !cmItems.some(i=>i.s==='O')){ showToast('Tidak lulus: tandai minimal satu item sebagai Open.'); return; }
+  const items = cmItems.map((i,idx)=>({ no:idx+1, item:i.t, status: (cmHasil==='T' && i.s==='O') ? 'Open' : 'Close', catatan: (cmHasil==='T' && i.s==='O') ? i.c.trim() : '' }));
   const openItems = items.filter(i=>i.status==='Open');
   const s = checkAlreadyLoggedIn();
   const data = {
@@ -4918,11 +4977,10 @@ function cmGoPica(rec){
   $('f_potensi').value = 'Unit tidak memenuhi standar commissioning; berpotensi menyebabkan kecelakaan dan unit tidak boleh beroperasi di wilayah IUP.';
   $('f_tindakan').value = `Lengkapi / perbaiki ${open.length} item di atas, lalu ajukan pemeriksaan ulang commissioning sebelum unit beroperasi.`;
   const due = new Date(); due.setDate(due.getDate() + 7);
-  $('f_duedate').value = due.toISOString().slice(0,10);
-  if(PIC_OPTIONS.indexOf(rec.perusahaan) !== -1){
-    selectedPics = [rec.perusahaan];
-    document.querySelectorAll('.pic-chip').forEach(c=>c.classList.toggle('on', selectedPics.includes(c.dataset.pic)));
-  }
+  $('f_duedate').value = cmLocalDate(due);
+  // PIC = perusahaan unit; bila belum terdaftar sebagai PIC, otomatis ke HSE agar temuan tidak tanpa PIC
+  selectedPics = PIC_OPTIONS.indexOf(rec.perusahaan) !== -1 ? [rec.perusahaan] : (PIC_OPTIONS.indexOf('HSE') !== -1 ? ['HSE'] : []);
+  document.querySelectorAll('.pic-chip').forEach(c=>c.classList.toggle('on', selectedPics.includes(c.dataset.pic)));
   if(KATEGORI_OPTIONS.indexOf('Lalu Lintas & Operasional Unit') !== -1) $('f_kategori').value = 'Lalu Lintas & Operasional Unit';
   const s = checkAlreadyLoggedIn();
   if(s && !$('f_dibuatoleh').value) $('f_dibuatoleh').value = s.nama;
@@ -5001,8 +5059,9 @@ $('cmExportBtn').addEventListener('click', async ()=>{
   ws0.eachRow(row=> row.alignment = { ...(row.alignment||{}), wrapText:true, vertical:'top' });
 
   // Sheet per unit
+  const perHari = $('cmExpGroup').value === 'tanggal';
   const byUnit = {};
-  rows.forEach(e=>{ (byUnit[e.unit] = byUnit[e.unit] || []).push(e); });
+  rows.forEach(e=>{ const k = perHari ? (e.tanggalPelaksanaan || '-') : e.unit; (byUnit[k] = byUnit[k] || []).push(e); });
   for(const unit of Object.keys(byUnit).sort()){
     const list = byUnit[unit].sort((a,b)=>a.createdAt-b.createdAt);
     const ws = wb.addWorksheet(cmSheetName(unit, used));
@@ -5013,7 +5072,9 @@ $('cmExportBtn').addEventListener('click', async ()=>{
     ws.getRow(1).height = 22; ws.getRow(2).height = 22;
     ws.mergeCells('C3:H3');
     const first = list[0];
-    ws.getCell('C3').value = `Unit: ${unit} — ${first.jenisUnit||''} — ${first.perusahaan||''}`;
+    ws.getCell('C3').value = perHari
+      ? `Pelaksanaan: ${unit} — ${new Set(list.map(x=>x.unit)).size} unit`
+      : `Unit: ${unit} — ${first.jenisUnit||''} — ${first.perusahaan||''}`;
     ws.getCell('C3').font = { ...TNR, size:12, bold:true };
     ws.getRow(3).height = 20.25;
     const hd = ['No','Tanggal Pelaksanaan','Lokasi','Foto Before','Keterangan','Potensi resiko','Tindakan Perbaikan','PIC','Due Date','Foto After','Status','Catatan'];
@@ -5021,7 +5082,8 @@ $('cmExportBtn').addEventListener('click', async ()=>{
     ws.getRow(4).height = 41.25;
     for(let i=0;i<list.length;i++){
       const e = list[i], r = 5 + i;
-      const vals = [i+1, e.tanggalPelaksanaan, e.lokasi, '', e.temuan, e.potensiRisiko, e.tindakan, picText(e.pic), e.dueDate ? new Date(e.dueDate) : '', '', e.status ? e.status.toUpperCase() : '', ''];
+      const lokasiTxt = perHari ? `${e.unit} (${e.perusahaanUnit||e.jenisUnit||''})\n${e.lokasi||''}` : e.lokasi;
+      const vals = [i+1, e.tanggalPelaksanaan, lokasiTxt, '', e.temuan, e.potensiRisiko, e.tindakan, picText(e.pic), e.dueDate ? new Date(e.dueDate) : '', '', e.status ? e.status.toUpperCase() : '', ''];
       vals.forEach((v,idx)=>{
         const col = idx+2, c = ws.getCell(r, col);
         c.value = v; c.font = { ...TNR, size:12 }; c.border = tb;
@@ -5054,9 +5116,9 @@ $('cmExportBtn').addEventListener('click', async ()=>{
     const buf = await wb.xlsx.writeBuffer();
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([buf], { type:'application/octet-stream' }));
-    a.download = `PICA_Commissioning_per_Unit_${new Date().toISOString().slice(0,10)}.xlsx`;
+    a.download = `PICA_Commissioning_per_${perHari?'Hari':'Unit'}_${new Date().toISOString().slice(0,10)}.xlsx`;
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
-    showToast('Excel commissioning berhasil diunduh (' + Object.keys(byUnit).length + ' sheet unit).');
+    showToast('Excel commissioning berhasil diunduh (' + Object.keys(byUnit).length + ' sheet ' + (perHari?'hari':'unit') + ').');
   }catch(err){ console.error(err); showToast('Gagal membuat file Excel.'); }
 });
 // ===== UPDATE DATABASE EXCEL "Dashboard Komisioning" (sheet Rawdata) =====
