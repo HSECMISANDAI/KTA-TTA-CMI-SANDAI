@@ -4124,11 +4124,12 @@ function openWaModal(entry){
   }
 
   const tgBtnHtml = `<button type="button" class="wa-photo-btn" id="waTelegramBtn" style="background:#229ED9;color:#fff;">✈️ Kirim ulang ke Telegram (+ foto)</button>`;
+  const shareBtnHtml = `<button type="button" class="wa-photo-btn" id="waShareBtn" style="background:#25D366;color:#fff;">📤 Bagikan ke WhatsApp (+ foto) — pilih grup</button>`;
   const allGroups = Object.values(PIC_GROUPS).flat();
   const groupSectionHtml = `<div class="wa-group"><div class="wa-group-label">Grup HSE</div>` +
     allGroups.map((g, gi)=>`<button type="button" class="wa-group-btn" data-gidx="${gi}">📋 Salin Pesan & Buka ${g.name}</button>`).join('') + `</div>`;
 
-  groups.innerHTML = photoBtnHtml + tgBtnHtml + groupSectionHtml + pics.map(pic=>{
+  groups.innerHTML = shareBtnHtml + photoBtnHtml + tgBtnHtml + groupSectionHtml + pics.map(pic=>{
     const contacts = PIC_WA[pic] || [];
     const groupBtnsHtml = '';
 
@@ -4144,21 +4145,51 @@ function openWaModal(entry){
     return `<div class="wa-group"><div class="wa-group-label">${pic}</div>${groupBtnsHtml}${btns}</div>`;
   }).join('');
 
+  function copyTextSync(text){
+    let ok = false;
+    try{
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.setAttribute('readonly','');
+      ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;';
+      document.body.appendChild(ta);
+      ta.select(); ta.setSelectionRange(0, text.length);
+      ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+    }catch(e){ ok = false; }
+    if(!ok && navigator.clipboard){ try{ navigator.clipboard.writeText(text); ok = true; }catch(e){} }
+    return ok;
+  }
   document.querySelectorAll('.wa-group-btn').forEach(btn=>{
-    btn.addEventListener('click', async ()=>{
-      const gidx = parseInt(btn.dataset.gidx, 10);
-      const group = allGroups[gidx];
+    const orig = btn.textContent;
+    btn.addEventListener('click', ()=>{
+      const group = allGroups[parseInt(btn.dataset.gidx, 10)];
       if(!group) return;
-      const plainMessage = buildWaMessage(entry);
-      try{
-        await navigator.clipboard.writeText(plainMessage);
-        showToast('Pesan disalin. Tempel (paste) di grup lalu kirim.');
-      }catch(err){
-        showToast('Gagal menyalin otomatis — salin pesan secara manual.');
-      }
-      window.open(group.link, '_blank');
+      const copied = copyTextSync(buildWaMessage(entry));
+      btn.textContent = copied ? '✅ Pesan disalin — tempel (paste) di grup' : '⚠️ Gagal menyalin — pakai tombol Bagikan';
+      const w = window.open(group.link, '_blank');
+      if(!w) window.location.href = group.link;
+      setTimeout(()=>{ btn.textContent = orig; }, 4000);
     });
   });
+
+  const shareBtn = $('waShareBtn');
+  if(shareBtn){
+    shareBtn.addEventListener('click', async ()=>{
+      const text = buildWaMessage(entry);
+      try{
+        const data = { text };
+        if(entry.foto && navigator.canShare){
+          const blob = await (await fetch(entry.foto)).blob();
+          const file = new File([blob], 'temuan.jpg', { type: blob.type || 'image/jpeg' });
+          if(navigator.canShare({ files:[file] })){ data.files = [file]; }
+        }
+        if(navigator.share){ await navigator.share(data); }
+        else { shareBtn.textContent = '⚠️ Browser ini belum mendukung Bagikan'; }
+      }catch(err){
+        if(err && err.name !== 'AbortError'){ shareBtn.textContent = '❌ Gagal membagikan: ' + err.name; }
+      }
+    });
+  }
 
   $('waTelegramBtn').addEventListener('click', async ()=>{
     const b = $('waTelegramBtn');
