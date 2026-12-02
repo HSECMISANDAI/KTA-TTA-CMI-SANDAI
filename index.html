@@ -19,6 +19,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.5.0/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/gh/gitbrent/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -152,6 +153,16 @@
   input:focus,select:focus,textarea:focus{outline:2px solid var(--hazard);border-color:var(--hazard);}
   textarea{resize:vertical;min-height:64px;line-height:1.4;}
   .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .cm-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;font-size:13px;}
+  .cm-all{border:1.5px solid var(--line);background:#fff;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;}
+  .cm-item{background:#fff;border:1.5px solid var(--line);border-left:5px solid #C9CFD8;border-radius:10px;padding:10px;margin-bottom:8px;}
+  .cm-item.close{border-left-color:var(--low);} .cm-item.open{border-left-color:var(--extreme);background:#FFF6F6;}
+  .cm-q{font-size:13.5px;font-weight:600;margin-bottom:8px;}
+  .cm-no{display:inline-block;min-width:22px;color:#6B7785;font-weight:700;}
+  .cm-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .cm-b{border:1.5px solid var(--line);background:#F4F6F8;border-radius:8px;padding:9px;font-size:14px;font-weight:700;cursor:pointer;}
+  .cm-b.c.on{background:var(--low);border-color:var(--low);color:#fff;} .cm-b.o.on{background:var(--extreme);border-color:var(--extreme);color:#fff;}
+  .cm-note{width:100%;margin-top:8px;padding:9px 10px;border:1.5px solid var(--line);border-radius:8px;font-size:14px;font-family:'Inter',sans-serif;}
   .sg-unit-row{display:grid;grid-template-columns:1fr 92px 34px;gap:8px;margin-bottom:8px;align-items:center;}
   .sg-unit-row input{width:100%;background:#fff;border:1.5px solid var(--line);border-radius:10px;padding:11px 10px;font-family:'Inter',sans-serif;font-size:15px;color:var(--ink);}
   .sg-unit-row .sg-rm{border:none;background:#F1F3F6;color:var(--extreme);border-radius:8px;height:38px;font-size:16px;cursor:pointer;}
@@ -620,6 +631,10 @@
     <div class="tab active" data-kview="input">Input BA</div>
     <div class="tab" data-kview="riwayat">Riwayat BA</div>
   </div>
+  <div class="tabs" id="cmTabs" style="display:none;">
+    <div class="tab active" data-cview="input">Input Commissioning</div>
+    <div class="tab" data-cview="riwayat">Riwayat &amp; Export</div>
+  </div>
   <div class="tabs" id="dailyTabs" style="display:none;">
     <div class="tab active" data-dview="input">Input Kegiatan</div>
     <div class="tab" data-dview="riwayat">Riwayat</div>
@@ -658,6 +673,14 @@
         <div class="module-text">
           <div class="module-title">KIMPER</div>
           <div class="module-desc">Input nilai tes teori & praktek, terbitkan Berita Acara (Excel) dengan nomor otomatis. Khusus tim HSE.</div>
+        </div>
+        <div class="module-arrow">→</div>
+      </div>
+      <div class="module-card" id="openCommissioning" style="display:none;">
+        <div class="module-icon" style="background:#0E7490;">✅</div>
+        <div class="module-text">
+          <div class="module-title">Commissioning</div>
+          <div class="module-desc">Checklist standar unit (Close / Open). Jika Open, langsung lanjut ke PICA Temuan. Export Excel per unit. Khusus tim HSE.</div>
         </div>
         <div class="module-arrow">→</div>
       </div>
@@ -1112,6 +1135,52 @@
       <div class="section-label" style="margin-top:20px;">Daftar Berita Acara</div>
       <div id="kpList"></div>
     </div>
+    <div class="view" id="view-cm-input">
+      <div class="section-label">Data Unit</div>
+      <div class="row2">
+        <div><label>Tanggal</label><input type="date" id="cm_tanggal"></div>
+        <div><label>Perusahaan</label><select id="cm_perusahaan"></select></div>
+      </div>
+      <div class="row2">
+        <div><label>Jenis Unit</label><select id="cm_jenis"></select></div>
+        <div><label>No. Unit / Lambung</label><input type="text" id="cm_unit" placeholder="cth. DT-BNM-021" autocomplete="off"></div>
+      </div>
+      <div class="row2">
+        <div><label>Merek (opsional)</label><select id="cm_merek"></select></div>
+        <div><label>Tahun Pembuatan (opsional)</label><input type="number" id="cm_tahun" placeholder="cth. 2025" inputmode="numeric"></div>
+      </div>
+      <div class="hint" style="margin-top:-4px;margin-bottom:8px;">No. Unit sebaiknya sama dengan kolom "Nomor Lambung/Unit" di database Excel (cth. DT 219) supaya cocok otomatis.</div>
+      <label>Lokasi Pemeriksaan (opsional)</label>
+      <input type="text" id="cm_lokasi" list="cmLokasiList" placeholder="Pilih / ketik lokasi">
+      <datalist id="cmLokasiList"></datalist>
+      <hr class="tear">
+      <div class="section-label">Checklist Standar Unit</div>
+      <div class="cm-bar"><span id="cmCount"></span><button type="button" id="cmAllClose" class="cm-all">Tandai sisanya Close</button></div>
+      <div id="cmItems"></div>
+      <div class="hint">Close = sesuai standar. Open = tidak sesuai; setelah disimpan Anda langsung diarahkan ke form PICA Temuan.</div>
+      <button type="button" class="submit-btn" id="cmSubmitBtn" style="background:#0E7490;">Simpan Commissioning</button>
+    </div>
+
+    <div class="view" id="view-cm-riwayat">
+      <div class="section-label">Export PICA Temuan Commissioning (1 sheet per unit)</div>
+      <div class="row2">
+        <div><label>Dari Tanggal</label><input type="date" id="cmExpFrom"></div>
+        <div><label>Sampai Tanggal</label><input type="date" id="cmExpTo"></div>
+      </div>
+      <button type="button" class="export-btn" id="cmExportBtn" style="margin-top:12px;width:100%;">Export ke Excel (.xlsx)</button>
+      <hr class="tear">
+      <div class="section-label">Update Database Excel (Dashboard Komisioning)</div>
+      <div class="hint" id="cmSyncInfo" style="margin-top:0;"></div>
+      <label>Pilih file Dashboard Komisioning (.xlsx)</label>
+      <input type="file" id="cmDbFile" accept=".xlsx">
+      <button type="button" class="export-btn" id="cmDbCheckBtn" style="margin-top:10px;width:100%;">Periksa &amp; Siapkan Update</button>
+      <div id="cmDbPreview" style="margin-top:10px;"></div>
+      <button type="button" class="submit-btn" id="cmDbDownloadBtn" style="display:none;background:#0E7490;">Unduh Excel Terupdate</button>
+      <div class="hint">Hanya commissioning yang sudah Close (atau PICA-nya selesai) yang dimasukkan. Unit yang sudah ada → diisi di kolom Aktual Recomissioning berikutnya; unit baru → ditambahkan di baris kosong. Dashboard &amp; grafik tidak diubah.</div>
+      <div class="section-label" style="margin-top:20px;">Daftar Commissioning</div>
+      <div id="cmList"></div>
+    </div>
+
     <div class="view" id="view-daily-input">
       <div class="section-label">Input Kegiatan Harian Tim HSE</div>
       <div class="kp-hint">Format sama dengan sheet "Input" di Daily Monitoring HSE. Satu entri = satu kegiatan.</div>
@@ -1443,6 +1512,8 @@ function isKimperUser(){
 function kpToggleHomeCard(){
   const c = document.getElementById('openKimper');
   if(c) c.style.display = isKimperUser() ? '' : 'none';
+  const cmc = document.getElementById('openCommissioning');
+  if(cmc) cmc.style.display = isKimperUser() ? '' : 'none';
   const d = document.getElementById('openDaily');
   if(d) d.style.display = (typeof isDailyUser==='function' && isDailyUser()) ? '' : 'none';
 }
@@ -2425,7 +2496,7 @@ function mitraLogout(){
   document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
   $('view-mitra-login').classList.add('active');
   $('mitraTabs').style.display = 'none';
-  if($('kimperTabs')) $('kimperTabs').style.display = 'none'; if($('dailyTabs')) $('dailyTabs').style.display = 'none';
+  if($('kimperTabs')) $('kimperTabs').style.display = 'none'; if($('cmTabs')) $('cmTabs').style.display = 'none'; if($('dailyTabs')) $('dailyTabs').style.display = 'none';
   $('mitra_email').value = '';
   $('mitra_password').value = '';
 }
@@ -3171,7 +3242,7 @@ function kpAttachListener(){
 function openKimperModule(){
   if(!isKimperUser()){ showToast('Menu KIMPER khusus tim HSE.'); return; }
   document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
-  ['ktattaTabs','blastTabs','sgTabs','mitraTabs','dailyTabs'].forEach(id=>{ $(id).style.display = 'none'; });
+  ['ktattaTabs','blastTabs','sgTabs','mitraTabs','dailyTabs','cmTabs'].forEach(id=>{ $(id).style.display = 'none'; });
   document.querySelectorAll('#kimperTabs .tab').forEach((t,i)=>t.classList.toggle('active', i===0));
   $('view-kimper-input').classList.add('active');
   $('kimperTabs').style.display = 'flex';
@@ -3518,7 +3589,7 @@ function daAttachListener(){
 function openDailyModule(){
   if(!isDailyUser()){ showToast('Menu Daily Activity khusus tim HSE.'); return; }
   document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
-  ['ktattaTabs','blastTabs','sgTabs','mitraTabs','kimperTabs'].forEach(id=>{ if($(id)) $(id).style.display='none'; });
+  ['ktattaTabs','blastTabs','sgTabs','mitraTabs','kimperTabs','cmTabs'].forEach(id=>{ if($(id)) $(id).style.display='none'; });
   document.querySelectorAll('#dailyTabs .tab').forEach((t,i)=>t.classList.toggle('active',i===0));
   $('view-daily-input').classList.add('active');
   $('dailyTabs').style.display='flex';
@@ -3746,13 +3817,14 @@ function goHome(){
   $('blastTabs').style.display = 'none';
   $('sgTabs').style.display = 'none';
   $('mitraTabs').style.display = 'none';
-  if($('kimperTabs')) $('kimperTabs').style.display = 'none'; if($('dailyTabs')) $('dailyTabs').style.display = 'none';
+  if($('kimperTabs')) $('kimperTabs').style.display = 'none'; if($('cmTabs')) $('cmTabs').style.display = 'none'; if($('dailyTabs')) $('dailyTabs').style.display = 'none';
   $('counterBadge').style.display = 'none';
   $('brandTitleText').textContent = 'CITA MOBILE';
   $('brandSubtitle').textContent = 'PICA Field Report';
 }
 
 function openKtaTtaModule(){
+  pendingCm = null;
   document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
   document.querySelectorAll('#ktattaTabs .tab').forEach((t,i)=>t.classList.toggle('active', i===0));
   $('view-input').classList.add('active');
@@ -3760,7 +3832,7 @@ function openKtaTtaModule(){
   $('blastTabs').style.display = 'none';
   $('sgTabs').style.display = 'none';
   $('mitraTabs').style.display = 'none';
-  if($('kimperTabs')) $('kimperTabs').style.display = 'none'; if($('dailyTabs')) $('dailyTabs').style.display = 'none';
+  if($('kimperTabs')) $('kimperTabs').style.display = 'none'; if($('cmTabs')) $('cmTabs').style.display = 'none'; if($('dailyTabs')) $('dailyTabs').style.display = 'none';
   $('counterBadge').style.display = '';
   $('brandTitleText').textContent = 'CITA MOBILE';
   $('brandSubtitle').textContent = 'PICA Field Report';
@@ -3774,7 +3846,7 @@ function openBlastModule(){
   $('ktattaTabs').style.display = 'none';
   $('sgTabs').style.display = 'none';
   $('mitraTabs').style.display = 'none';
-  if($('kimperTabs')) $('kimperTabs').style.display = 'none'; if($('dailyTabs')) $('dailyTabs').style.display = 'none';
+  if($('kimperTabs')) $('kimperTabs').style.display = 'none'; if($('cmTabs')) $('cmTabs').style.display = 'none'; if($('dailyTabs')) $('dailyTabs').style.display = 'none';
   $('counterBadge').style.display = 'none';
   $('brandTitleText').textContent = 'CITA BLAST';
   $('brandSubtitle').textContent = 'Poster & Pengumuman';
@@ -3789,7 +3861,7 @@ function openSpeedgunModule(){
   $('ktattaTabs').style.display = 'none';
   $('blastTabs').style.display = 'none';
   $('mitraTabs').style.display = 'none';
-  if($('kimperTabs')) $('kimperTabs').style.display = 'none'; if($('dailyTabs')) $('dailyTabs').style.display = 'none';
+  if($('kimperTabs')) $('kimperTabs').style.display = 'none'; if($('cmTabs')) $('cmTabs').style.display = 'none'; if($('dailyTabs')) $('dailyTabs').style.display = 'none';
   $('counterBadge').style.display = 'none';
   $('brandTitleText').textContent = 'SPEEDGUN';
   $('brandSubtitle').textContent = 'Inspeksi Kecepatan Kendaraan';
@@ -3801,7 +3873,7 @@ function openMitraModule(){
   $('blastTabs').style.display = 'none';
   $('sgTabs').style.display = 'none';
   $('mitraTabs').style.display = 'none';
-  if($('kimperTabs')) $('kimperTabs').style.display = 'none'; if($('dailyTabs')) $('dailyTabs').style.display = 'none';
+  if($('kimperTabs')) $('kimperTabs').style.display = 'none'; if($('cmTabs')) $('cmTabs').style.display = 'none'; if($('dailyTabs')) $('dailyTabs').style.display = 'none';
   $('counterBadge').style.display = 'none';
   $('brandTitleText').textContent = 'PENGAJUAN MITRA KERJA';
   $('brandSubtitle').textContent = 'CITA MOBILE';
@@ -3821,7 +3893,7 @@ function mitraRouteAfterLogin(){
     document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
     $('view-mitra-approver').classList.add('active');
     $('mitraTabs').style.display = 'none';
-    if($('kimperTabs')) $('kimperTabs').style.display = 'none'; if($('dailyTabs')) $('dailyTabs').style.display = 'none';
+    if($('kimperTabs')) $('kimperTabs').style.display = 'none'; if($('cmTabs')) $('cmTabs').style.display = 'none'; if($('dailyTabs')) $('dailyTabs').style.display = 'none';
     renderMitraApproverList();
   } else if(MITRA_COMPANY_MAP[uid]){
     mitraCurrentRole = 'company';
@@ -3998,6 +4070,14 @@ $('submitBtn').addEventListener('click', async ()=>{
     foto: photoExplicitlyRemoved ? null : (currentPhotoDataUrl !== null ? currentPhotoDataUrl : (existing ? (existing.foto || null) : null)),
     createdAt: existing ? existing.createdAt : Date.now()
   };
+  const cmSrc = existing ? existing : pendingCm;
+  if(cmSrc && (existing ? existing.sumber === 'commissioning' : true)){
+    data.sumber = 'commissioning';
+    data.unit = existing ? existing.unit : cmSrc.unit;
+    data.jenisUnit = existing ? existing.jenisUnit : cmSrc.jenisUnit;
+    data.perusahaanUnit = existing ? (existing.perusahaanUnit || '') : cmSrc.perusahaan;
+    data.commissioningId = existing ? existing.commissioningId : cmSrc.id;
+  }
 
   $('submitBtn').disabled = true;
   try{
@@ -4005,8 +4085,12 @@ $('submitBtn').addEventListener('click', async ()=>{
       await db.collection(COLLECTION).doc(editingId).set(data);
       showToast('Temuan berhasil diperbarui.');
     } else {
-      await db.collection(COLLECTION).add(data);
+      const newRef = await db.collection(COLLECTION).add(data);
       showToast('Temuan tersimpan.');
+      if(pendingCm){
+        try{ await db.collection(CM_COLLECTION).doc(pendingCm.id).update({ picaId: newRef.id }); }catch(e){ console.warn('Gagal menautkan PICA ke commissioning', e); }
+        pendingCm = null;
+      }
       if(isTelegramConfigured()){
         sendTemuanToTelegram(data).then(r=>{
           showToast(r && r.ok ? 'Temuan terkirim otomatis ke Telegram ✅' : 'Temuan tersimpan, tapi gagal kirim ke Telegram.');
@@ -4677,6 +4761,497 @@ $('exportBtn').addEventListener('click', async ()=>{
     showToast('Gagal membuat file Excel.');
   }
 });
+
+// ====== COMMISSIONING UNIT (HSE) ======
+// Checklist commissioning per jenis unit -> jika ada item Open, otomatis diarahkan ke PICA Temuan (KTA-TTA).
+const CM_COLLECTION = 'commissioning_records';
+const CM_PERUSAHAAN = ['PT CMI','PT JUS','PT SIE','PT PIK','PT WWPI','PT WPK','PT HWA','PT BNM','PT DSA','PT BDI','PT NCS'];
+const CM_UMUM = [
+  'Lampu menyala (semua lampu berfungsi)',
+  'Tidak ada kerusakan tangki, PTO, kabin, engine, oiler, sistem rem, AC',
+  'Ganjal ban tersedia',
+  'Kotak P3K tersedia',
+  '2 traffic cone tersedia'
+];
+const CM_STANDAR = {
+  'Dump Truck': ['Kaca film maks 40% (tanpa stiker)','Rotari di atas kabin','Nomor bagian depan','Stiker reflector 4 sisi (depan)','Stiker reflector 4 sisi (belakang)','Nomor bak belakang','Ban tidak rusak / tread tidak habis','Nomor kabin kanan-kiri','Stiker reflector 4 sisi (kabin kanan-kiri)','Stiker dilarang menumpang','Nomor bak kanan-kiri','Stiker reflector 4 sisi (samping)','LOTO / Emergency Stop','APAR 5 kg','Dashboard kabin sesuai standar','Radio rig'],
+  'Water Truck': ['Stiker reflector 4 sisi (1)','Nomor bagian depan','Rotari di atas kabin','Hand rail belakang','1 roll hose 1 inci + nozel','Tulisan kapasitas','Stiker reflector 4 sisi (2)','Nomor WT di tangki','Water cannon','Logo perusahaan','Stiker reflector 4 sisi (3)','Nomor kabin kanan-kiri','Foot step','Nomor WT di tangki belakang','Tangga naik','Stiker reflector 4 sisi (4)','Stiker kuning hitam / merah','Stiker dilarang menumpang','APAR 6 kg','LOTO / Emergency Stop','Ban tidak rusak / tread tidak habis','AC mobil','Kaca film maks 40% (tanpa stiker)','Dashboard kabin sesuai standar','Radio rig'],
+  'Light Vehicle': ['Stiker reflector 4 sisi (depan)','Rotary lamp','Warna unit cerah, body tidak penyok','Nomor lambung kanan dan kiri','Buggy whip: tiang 3 m + bendera reflektor','Ban tidak rusak / tread tidak habis','Pengaman bumper depan','Kaca film maks 40% (tanpa stiker)','Stiker reflector 4 sisi (belakang)','Nomor lambung belakang','Radio rig','Dashboard kabin sesuai standar','Kelengkapan radio rig']
+};
+let cmItems = [];      // [{t, s:null|'C'|'O', c:''}]
+let cmRecords = [];
+let cmUnsub = null;
+let pendingCm = null;  // tautan commissioning -> PICA yang sedang diisi
+
+function cmEsc(s){ return String(s==null?'':s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+populateSelect2($('cm_perusahaan'), CM_PERUSAHAAN, '— Pilih Perusahaan —');
+populateSelect2($('cm_jenis'), Object.keys(CM_STANDAR), '— Pilih Jenis Unit —');
+populateDatalist2($('cmLokasiList'), SG_LOKASI_OPTIONS);
+
+function cmBuildItems(){
+  const jenis = $('cm_jenis').value;
+  const prev = {}; cmItems.forEach(i=>{ prev[i.t] = i; });
+  cmItems = jenis ? [...CM_STANDAR[jenis], ...CM_UMUM].map(t=> prev[t] ? prev[t] : { t, s:null, c:'' }) : [];
+  cmRenderItems();
+}
+function cmRenderItems(){
+  const box = $('cmItems');
+  if(cmItems.length === 0){ box.innerHTML = '<div class="empty-state">Pilih jenis unit untuk menampilkan checklist standar.</div>'; cmUpdateCount(); return; }
+  box.innerHTML = cmItems.map((it,i)=>`
+    <div class="cm-item ${it.s==='O'?'open':it.s==='C'?'close':''}">
+      <div class="cm-q"><span class="cm-no">${i+1}</span>${cmEsc(it.t)}</div>
+      <div class="cm-btns">
+        <button type="button" class="cm-b c ${it.s==='C'?'on':''}" data-i="${i}" data-v="C">Close</button>
+        <button type="button" class="cm-b o ${it.s==='O'?'on':''}" data-i="${i}" data-v="O">Open</button>
+      </div>
+      ${it.s==='O' ? `<input type="text" class="cm-note" data-i="${i}" placeholder="Catatan ketidaksesuaian (opsional)" value="${cmEsc(it.c)}">` : ''}
+    </div>`).join('');
+  cmUpdateCount();
+}
+function cmUpdateCount(){
+  const n = cmItems.length, filled = cmItems.filter(i=>i.s).length, open = cmItems.filter(i=>i.s==='O').length;
+  $('cmCount').innerHTML = n ? `Terisi <b>${filled}/${n}</b> · Open <b style="color:var(--extreme);">${open}</b>` : '';
+}
+$('cmItems').addEventListener('click', e=>{
+  const b = e.target.closest('.cm-b'); if(!b) return;
+  const it = cmItems[parseInt(b.dataset.i,10)]; if(!it) return;
+  it.s = b.dataset.v;
+  if(it.s==='C') it.c = '';
+  cmRenderItems();
+});
+$('cmItems').addEventListener('input', e=>{
+  if(e.target.classList.contains('cm-note')){ const it = cmItems[parseInt(e.target.dataset.i,10)]; if(it) it.c = e.target.value; }
+});
+$('cm_jenis').addEventListener('change', cmBuildItems);
+$('cmAllClose').addEventListener('click', ()=>{ cmItems.forEach(i=>{ if(!i.s) i.s='C'; }); cmRenderItems(); });
+
+function cmResetForm(){
+  $('cm_tanggal').value = new Date().toISOString().slice(0,10);
+  ['cm_perusahaan','cm_jenis','cm_unit','cm_lokasi','cm_merek','cm_tahun'].forEach(id=>$(id).value='');
+  cmItems = []; cmRenderItems();
+}
+
+function openCommissioningModule(){
+  if(!isKimperUser()){ showToast('Menu Commissioning khusus tim HSE.'); return; }
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  ['ktattaTabs','blastTabs','sgTabs','mitraTabs','dailyTabs','kimperTabs'].forEach(id=>{ if($(id)) $(id).style.display='none'; });
+  document.querySelectorAll('#cmTabs .tab').forEach((t,i)=>t.classList.toggle('active', i===0));
+  $('view-cm-input').classList.add('active');
+  $('cmTabs').style.display = 'flex';
+  $('counterBadge').style.display = 'none';
+  $('brandTitleText').textContent = 'COMMISSIONING';
+  $('brandSubtitle').textContent = 'Pemeriksaan Standar Unit';
+  cmAttachListener();
+  if(!$('cm_tanggal').value) cmResetForm();
+}
+$('openCommissioning').addEventListener('click', openCommissioningModule);
+document.querySelectorAll('#cmTabs .tab').forEach(tab=>{
+  tab.addEventListener('click', ()=>{
+    document.querySelectorAll('#cmTabs .tab').forEach(t=>t.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+    tab.classList.add('active');
+    $('view-cm-' + tab.dataset.cview).classList.add('active');
+    if(tab.dataset.cview === 'riwayat') cmRenderList();
+  });
+});
+
+function cmAttachListener(){
+  if(cmUnsub) return;
+  cmUnsub = db.collection(CM_COLLECTION).onSnapshot(
+    snap=>{
+      cmRecords = snap.docs.map(d=>({ id:d.id, ...d.data() }));
+      if($('view-cm-riwayat').classList.contains('active')) cmRenderList();
+    },
+    err=>{ console.error(err); showToast('Gagal memuat data Commissioning — cek Firestore Rules (commissioning_records).'); }
+  );
+}
+
+$('cmSubmitBtn').addEventListener('click', async ()=>{
+  if(!isKimperUser()){ showToast('Menu Commissioning khusus tim HSE.'); return; }
+  const tanggal = $('cm_tanggal').value, perusahaan = $('cm_perusahaan').value, jenisUnit = $('cm_jenis').value;
+  const noUnit = $('cm_unit').value.trim().toUpperCase(), lokasi = $('cm_lokasi').value.trim();
+  if(!tanggal || !perusahaan || !jenisUnit || !noUnit){ showToast('Lengkapi Tanggal, Perusahaan, Jenis Unit, dan No. Unit.'); return; }
+  const belum = cmItems.filter(i=>!i.s).length;
+  if(belum > 0){ showToast(belum + ' item checklist belum dipilih Close / Open.'); return; }
+  const items = cmItems.map((i,idx)=>({ no:idx+1, item:i.t, status: i.s==='O' ? 'Open' : 'Close', catatan: i.c.trim() }));
+  const openItems = items.filter(i=>i.status==='Open');
+  const s = checkAlreadyLoggedIn();
+  const data = {
+    tanggal, perusahaan, jenisUnit, noUnit, lokasi, items,
+    merek: $('cm_merek').value, tahun: $('cm_tahun').value.trim(),
+    jumlahOpen: openItems.length,
+    statusAkhir: openItems.length ? 'Open' : 'Close',
+    picaId: null,
+    dibuatOleh: s ? s.nama : '',
+    createdAt: Date.now()
+  };
+  $('cmSubmitBtn').disabled = true;
+  try{
+    const ref = await db.collection(CM_COLLECTION).add(data);
+    const rec = { id: ref.id, ...data };
+    if(openItems.length){
+      showToast(openItems.length + ' item Open — lanjut isi PICA Temuan.');
+      cmResetForm();
+      cmGoPica(rec);
+    } else {
+      showToast('Commissioning ' + noUnit + ' LULUS (Close).');
+      cmResetForm();
+    }
+  }catch(err){
+    console.error(err);
+    showToast('Gagal menyimpan — cek koneksi / Firestore Rules.');
+  }
+  $('cmSubmitBtn').disabled = false;
+});
+
+// Arahkan ke form PICA Temuan (KTA-TTA) dengan data terisi dari item yang Open
+function cmGoPica(rec){
+  openKtaTtaModule();           // juga mengosongkan pendingCm
+  resetForm();
+  const open = rec.items.filter(i=>i.status==='Open');
+  const daftar = open.map((i,n)=> (n+1) + '. ' + i.item + (i.catatan ? ' (' + i.catatan + ')' : '')).join('\n');
+  $('f_tanggal').value = rec.tanggal;
+  $('f_area').value = 'Commissioning Unit';
+  $('f_lokasi').value = rec.lokasi || 'Commissioning';
+  $('f_temuan').value = `Commissioning ${rec.jenisUnit} ${rec.noUnit} (${rec.perusahaan}) — ${open.length} item belum sesuai standar:\n${daftar}`;
+  $('f_potensi').value = 'Unit tidak memenuhi standar commissioning; berpotensi menyebabkan kecelakaan dan unit tidak boleh beroperasi di wilayah IUP.';
+  $('f_tindakan').value = `Lengkapi / perbaiki ${open.length} item di atas, lalu ajukan pemeriksaan ulang commissioning sebelum unit beroperasi.`;
+  const due = new Date(); due.setDate(due.getDate() + 7);
+  $('f_duedate').value = due.toISOString().slice(0,10);
+  if(PIC_OPTIONS.indexOf(rec.perusahaan) !== -1){
+    selectedPics = [rec.perusahaan];
+    document.querySelectorAll('.pic-chip').forEach(c=>c.classList.toggle('on', selectedPics.includes(c.dataset.pic)));
+  }
+  if(KATEGORI_OPTIONS.indexOf('Lalu Lintas & Operasional Unit') !== -1) $('f_kategori').value = 'Lalu Lintas & Operasional Unit';
+  const s = checkAlreadyLoggedIn();
+  if(s && !$('f_dibuatoleh').value) $('f_dibuatoleh').value = s.nama;
+  renderStamp();
+  pendingCm = { id: rec.id, unit: rec.noUnit, jenisUnit: rec.jenisUnit, perusahaan: rec.perusahaan };
+  showToast('Pilih Tingkat Keparahan, tambah foto, lalu Simpan Temuan.');
+  window.scrollTo({ top:0, behavior:'smooth' });
+}
+
+function cmPicaOf(rec){ return rec.picaId ? entries.find(e=>e.id===rec.picaId) : null; }
+function cmEfektif(rec){
+  if(rec.statusAkhir !== 'Open') return 'CLOSE';
+  const p = cmPicaOf(rec);
+  return (p && p.status === 'Close') ? 'CLOSE (PICA selesai)' : 'OPEN';
+}
+function cmRenderList(){
+  cmUpdateSyncInfo();
+  const list = $('cmList');
+  if(cmRecords.length === 0){ list.innerHTML = '<div class="empty-state">Belum ada data commissioning.</div>'; return; }
+  const sorted = [...cmRecords].sort((a,b)=>b.createdAt-a.createdAt);
+  list.innerHTML = sorted.map(r=>{
+    const ef = cmEfektif(r), isOpen = ef === 'OPEN';
+    const col = isOpen ? 'var(--extreme)' : 'var(--low)', bg = isOpen ? '#FDE6E6' : '#DDF0E3';
+    const p = cmPicaOf(r);
+    const picaTxt = r.statusAkhir !== 'Open' ? '' : (p ? `PICA: ${p.status}` : 'PICA belum dibuat');
+    return `<div class="ticket" style="border-left-color:${col};">
+      <div class="ticket-top"><span class="ticket-no">${cmEsc(r.tanggal)} · ${cmEsc(r.jenisUnit)}</span>
+        <span class="ticket-status" style="background:${bg};color:${col};">${ef}</span></div>
+      <div class="ticket-loc">${cmEsc(r.noUnit)} (${cmEsc(r.perusahaan)})</div>
+      <div class="ticket-txt">${r.jumlahOpen||0} item Open dari ${(r.items||[]).length}${picaTxt ? ' · ' + picaTxt : ''}${r.lokasi ? ' · ' + cmEsc(r.lokasi) : ''}</div>
+      <div class="ticket-meta"><span>Pemeriksa: ${cmEsc(r.dibuatOleh||'-')}</span></div>
+      <div class="ticket-actions">
+        ${r.statusAkhir==='Open' && !p ? `<button onclick="cmPicaFromId('${r.id}')">Buat PICA Temuan</button>` : ''}
+        ${isAdminUser() ? `<button class="del" onclick="cmDelete('${r.id}')">Hapus</button>` : ''}
+      </div></div>`;
+  }).join('');
+}
+function cmPicaFromId(id){ const r = cmRecords.find(x=>x.id===id); if(r) cmGoPica(r); }
+async function cmDelete(id){
+  if(!isAdminUser()){ showToast('Hanya admin yang bisa menghapus data.'); return; }
+  if(!confirm('Hapus data commissioning ini? PICA yang sudah dibuat tidak ikut terhapus.')) return;
+  try{ await db.collection(CM_COLLECTION).doc(id).delete(); showToast('Data dihapus.'); }catch(e){ showToast('Gagal menghapus.'); }
+}
+
+// ===== EXPORT: PICA Temuan Commissioning — 1 sheet per unit =====
+function cmSheetName(raw, used){
+  let n = String(raw||'Unit').replace(/[\[\]:*?\/\\]/g,'-').trim().slice(0,28) || 'Unit';
+  let name = n, k = 2;
+  while(used.has(name.toLowerCase())){ name = n.slice(0,25) + '-' + (k++); }
+  used.add(name.toLowerCase());
+  return name;
+}
+$('cmExportBtn').addEventListener('click', async ()=>{
+  const from = $('cmExpFrom').value, to = $('cmExpTo').value;
+  const inRange = d => (!from || d >= from) && (!to || d <= to);
+  const rows = entries.filter(e=>e.sumber==='commissioning' && e.unit && inRange(e.tanggalPelaksanaan||''));
+  const recs = cmRecords.filter(r=>inRange(r.tanggal||''));
+  if(rows.length === 0 && recs.length === 0){ showToast('Belum ada data commissioning pada periode ini.'); return; }
+  showToast('Menyiapkan Excel per unit...');
+  const wb = new ExcelJS.Workbook();
+  const used = new Set(['rekap commissioning']);
+  const TNR = { name:'Times New Roman' };
+  const THICK = { style:'thick' }, tb = { top:THICK, left:THICK, right:THICK, bottom:THICK };
+
+  // Sheet rekap
+  const ws0 = wb.addWorksheet('Rekap Commissioning');
+  ws0.addRow(['No','Tanggal','Perusahaan','Jenis Unit','No. Unit','Lokasi','Status Commissioning','Jumlah Item Open','Item Open','Status PICA','Pemeriksa']);
+  ws0.getRow(1).font = { bold:true }; ws0.getRow(1).alignment = { horizontal:'center', vertical:'middle' };
+  [...recs].sort((a,b)=>a.createdAt-b.createdAt).forEach((r,i)=>{
+    const p = cmPicaOf(r);
+    ws0.addRow([i+1, r.tanggal, r.perusahaan, r.jenisUnit, r.noUnit, r.lokasi||'', cmEfektif(r), r.jumlahOpen||0,
+      (r.items||[]).filter(x=>x.status==='Open').map(x=>x.item + (x.catatan ? ' ('+x.catatan+')' : '')).join('; '),
+      r.statusAkhir==='Open' ? (p ? p.status : 'Belum dibuat') : '-', r.dibuatOleh||'']);
+  });
+  ws0.columns = [{width:4},{width:12},{width:14},{width:14},{width:16},{width:16},{width:22},{width:10},{width:60},{width:14},{width:20}];
+  ws0.eachRow(row=> row.alignment = { ...(row.alignment||{}), wrapText:true, vertical:'top' });
+
+  // Sheet per unit
+  const byUnit = {};
+  rows.forEach(e=>{ (byUnit[e.unit] = byUnit[e.unit] || []).push(e); });
+  for(const unit of Object.keys(byUnit).sort()){
+    const list = byUnit[unit].sort((a,b)=>a.createdAt-b.createdAt);
+    const ws = wb.addWorksheet(cmSheetName(unit, used));
+    ws.mergeCells('B1:M2');
+    const t = ws.getCell('B1');
+    t.value = 'PROBLEM IDENTIFICATION & CORRECTIVE ACTION\nPT. CITA MINERAL INVESTINDO Tbk - SITE SANDAI\nCOMMISSIONING UNIT';
+    t.font = { ...TNR, size:18, bold:true }; t.alignment = { horizontal:'center', vertical:'middle', wrapText:true };
+    ws.getRow(1).height = 22; ws.getRow(2).height = 22;
+    ws.mergeCells('C3:H3');
+    const first = list[0];
+    ws.getCell('C3').value = `Unit: ${unit} — ${first.jenisUnit||''} — ${first.perusahaan||''}`;
+    ws.getCell('C3').font = { ...TNR, size:12, bold:true };
+    ws.getRow(3).height = 20.25;
+    const hd = ['No','Tanggal Pelaksanaan','Lokasi','Foto Before','Keterangan','Potensi resiko','Tindakan Perbaikan','PIC','Due Date','Foto After','Status','Catatan'];
+    hd.forEach((h,i)=>{ const c = ws.getRow(4).getCell(i+2); c.value = h; c.font = { ...TNR, size:16, bold:true }; c.alignment = { horizontal:'center', vertical:'middle' }; c.border = tb; });
+    ws.getRow(4).height = 41.25;
+    for(let i=0;i<list.length;i++){
+      const e = list[i], r = 5 + i;
+      const vals = [i+1, e.tanggalPelaksanaan, e.lokasi, '', e.temuan, e.potensiRisiko, e.tindakan, picText(e.pic), e.dueDate ? new Date(e.dueDate) : '', '', e.status ? e.status.toUpperCase() : '', ''];
+      vals.forEach((v,idx)=>{
+        const col = idx+2, c = ws.getCell(r, col);
+        c.value = v; c.font = { ...TNR, size:12 }; c.border = tb;
+        c.alignment = { horizontal:'center', vertical:'middle', wrapText:[4,6,7,8].includes(col) };
+        if(col===10 && v instanceof Date) c.numFmt = 'd-mmm-yy';
+      });
+      const sc = ws.getCell(r, 12);
+      if(e.status==='Open') sc.fill = { type:'pattern', pattern:'solid', fgColor:{argb:'FFFF0000'} };
+      else if(e.status==='Close') sc.fill = { type:'pattern', pattern:'solid', fgColor:{argb:'FF70AD47'} };
+      ws.getRow(r).height = e.foto ? 130 : 90;
+      if(e.foto){
+        try{
+          const d = await loadImageSize(e.foto);
+          const sc2 = Math.min(150/d.w, 150/d.h, 1);
+          const id = wb.addImage({ base64: e.foto.split(',')[1], extension:'jpeg' });
+          ws.addImage(id, { tl:{ col:4.05, row:(r-1)+0.05 }, ext:{ width:d.w*sc2, height:d.h*sc2 } });
+        }catch(err){ ws.getCell(r,5).value = 'Foto gagal dimuat'; }
+      }
+    }
+    const sig = 5 + list.length + 2;
+    [{col:3,label:'Dibuat oleh',name:'',title:'(Safety Patrol)'},{col:7,label:'Diperiksa oleh',name:'Agus Novianto',title:'Supervisor Safety & Assessment'},{col:11,label:'Disetujui oleh',name:'Rizki Kurniawan',title:'Superintendent Safety'}].forEach(s=>{
+      ws.mergeCells(sig, s.col, sig, s.col+1); ws.getCell(sig, s.col).value = s.label; ws.getCell(sig, s.col).alignment = { horizontal:'center' }; ws.getCell(sig, s.col).font = { ...TNR, size:12 };
+      ws.mergeCells(sig+1, s.col, sig+3, s.col+1); ws.getCell(sig+1, s.col).border = { bottom:{style:'thin'} };
+      ws.mergeCells(sig+4, s.col, sig+4, s.col+1); ws.getCell(sig+4, s.col).value = s.name ? `( ${s.name} )` : '( ___________________ )'; ws.getCell(sig+4, s.col).font = { ...TNR, size:12, bold:true }; ws.getCell(sig+4, s.col).alignment = { horizontal:'center' };
+      ws.mergeCells(sig+5, s.col, sig+5, s.col+1); ws.getCell(sig+5, s.col).value = s.title; ws.getCell(sig+5, s.col).font = { ...TNR, size:11, italic:true }; ws.getCell(sig+5, s.col).alignment = { horizontal:'center' };
+    });
+    [5.4,14,13.6,34.4,24.9,27.3,29.9,13.1,15.9,31.4,14.1,20.4].forEach((w,i)=>{ ws.getColumn(i+2).width = w; });
+  }
+  try{
+    const buf = await wb.xlsx.writeBuffer();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([buf], { type:'application/octet-stream' }));
+    a.download = `PICA_Commissioning_per_Unit_${new Date().toISOString().slice(0,10)}.xlsx`;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    showToast('Excel commissioning berhasil diunduh (' + Object.keys(byUnit).length + ' sheet unit).');
+  }catch(err){ console.error(err); showToast('Gagal membuat file Excel.'); }
+});
+// ===== UPDATE DATABASE EXCEL "Dashboard Komisioning" (sheet Rawdata) =====
+// Memperbarui langsung XML sheet Rawdata di dalam file .xlsx (tanpa membangun ulang workbook),
+// sehingga dashboard, grafik, dan formula tetap utuh. Excel menghitung ulang otomatis saat dibuka.
+const CM_DB_NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+const CM_DB_RECOM = ['M','P','S','V','Y','AB','AE','AH','AK','AN'];   // Aktual Tanggal Recomissioning 1..10
+const CM_DB_JENIS = { 'Dump Truck':'Dump Truck', 'Water Truck':'Water Truck', 'Light Vehicle':'Light Vehicle ' };
+const CM_MEREK = ['Komatsu','Caterpillar','Mitsubishi','Hitachi','Volvo','Isuzu','Nissan','Toyota','Howo','Mercy','Hyundai','Sumitomo','Sakai','Zoomlion','Liugong','Doosan','Liebherr','Pindad','Sany','Joseph Cyirl B','XCMG','John Deere','Hino','Hidromax'];
+populateSelect2($('cm_merek'), CM_MEREK, '— Pilih Merek —');
+let cmDb = null;   // { zip, path, doc, sst, rows, actions, name }
+
+function cmColNum(c){ let n = 0; for(const ch of c) n = n*26 + (ch.charCodeAt(0) - 64); return n; }
+function cmSerial(iso){ const [y,m,d] = iso.split('-').map(Number); return Math.round((Date.UTC(y,m-1,d) - Date.UTC(1899,11,30)) / 86400000); }
+function cmFromSerial(n){ return new Date(Date.UTC(1899,11,30) + n*86400000).toISOString().slice(0,10); }
+function cmNormUnit(s){ return String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,''); }
+function cmPtDot(p){ return String(p||'').replace(/^PT\.?\s*/i, 'PT. ').trim(); }
+
+function cmCellEl(rowEl, rowNum, col){
+  const ref = col + rowNum;
+  for(const c of rowEl.children){ if(c.getAttribute('r') === ref) return c; }
+  return null;
+}
+function cmCellVal(db, rowEl, rowNum, col){
+  const c = cmCellEl(rowEl, rowNum, col);
+  if(!c) return '';
+  const t = c.getAttribute('t');
+  if(t === 'inlineStr'){ return [...c.getElementsByTagName('t')].map(x=>x.textContent).join(''); }
+  const v = c.getElementsByTagName('v')[0];
+  if(!v) return '';
+  if(t === 's') return db.sst[parseInt(v.textContent,10)] || '';
+  if(t === 'str' || t === 'e' || t === 'b') return v.textContent;
+  return parseFloat(v.textContent);
+}
+function cmSetCell(db, rowEl, rowNum, col, kind, value, styleFrom){
+  let c = cmCellEl(rowEl, rowNum, col);
+  if(!c){
+    c = db.doc.createElementNS(CM_DB_NS, 'c');
+    c.setAttribute('r', col + rowNum);
+    let before = null;
+    for(const o of rowEl.children){ if(cmColNum(o.getAttribute('r').replace(/\d+/g,'')) > cmColNum(col)){ before = o; break; } }
+    rowEl.insertBefore(c, before);
+  }
+  while(c.firstChild) c.removeChild(c.firstChild);
+  c.removeAttribute('t');
+  if(styleFrom) c.setAttribute('s', styleFrom);
+  if(kind === 'n'){
+    const v = db.doc.createElementNS(CM_DB_NS, 'v'); v.textContent = String(value); c.appendChild(v);
+  } else {
+    c.setAttribute('t', 'inlineStr');
+    const is = db.doc.createElementNS(CM_DB_NS, 'is'), t = db.doc.createElementNS(CM_DB_NS, 't');
+    t.textContent = String(value);
+    if(/^\s|\s$/.test(String(value))) t.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve');
+    is.appendChild(t); c.appendChild(is);
+  }
+}
+
+async function cmDbLoad(buf, fileName){
+  const zip = await JSZip.loadAsync(buf);
+  const dp = new DOMParser();
+  const wbDoc = dp.parseFromString(await zip.file('xl/workbook.xml').async('string'), 'application/xml');
+  const sh = [...wbDoc.getElementsByTagName('sheet')].find(s=>s.getAttribute('name') === 'Rawdata');
+  if(!sh) throw new Error('Sheet "Rawdata" tidak ditemukan. Pastikan ini file Dashboard Komisioning.');
+  const rid = sh.getAttribute('r:id');
+  const rels = dp.parseFromString(await zip.file('xl/_rels/workbook.xml.rels').async('string'), 'application/xml');
+  const rel = [...rels.getElementsByTagName('Relationship')].find(r=>r.getAttribute('Id') === rid);
+  const tg = rel.getAttribute('Target');
+  const path = tg.startsWith('/') ? tg.slice(1) : 'xl/' + tg;
+  const sst = [];
+  const ssf = zip.file('xl/sharedStrings.xml');
+  if(ssf){
+    const ssd = dp.parseFromString(await ssf.async('string'), 'application/xml');
+    for(const si of ssd.getElementsByTagName('si')) sst.push([...si.getElementsByTagName('t')].map(t=>t.textContent).join(''));
+  }
+  const doc = dp.parseFromString(await zip.file(path).async('string'), 'application/xml');
+  const rows = {};
+  for(const r of doc.getElementsByTagName('sheetData')[0].children) rows[parseInt(r.getAttribute('r'),10)] = r;
+  return { zip, path, doc, sst, rows, actions: [], name: fileName || 'Dashboard_Komisioning.xlsx' };
+}
+
+// Terapkan daftar commissioning ke Rawdata (di memori). Hasilnya: daftar aksi untuk pratinjau.
+function cmDbApply(db, recs){
+  const rowNums = Object.keys(db.rows).map(Number).filter(n=>n>=5).sort((a,b)=>a-b);
+  const idx = {};          // kunci unit -> nomor baris
+  let lastFilled = 0;
+  rowNums.forEach(n=>{
+    const b = cmCellVal(db, db.rows[n], n, 'B');
+    if(String(b).trim() !== ''){ idx[cmNormUnit(b)] = n; lastFilled = n; }
+  });
+  const tmpl = lastFilled ? db.rows[lastFilled] : null;
+  const sOf = col => { const c = tmpl && cmCellEl(tmpl, lastFilled, col); return c ? c.getAttribute('s') : null; };
+  const nextEmpty = () => rowNums.find(n=> n > lastFilled && String(cmCellVal(db, db.rows[n], n, 'B')).trim() === '');
+  const actions = [];
+  [...recs].sort((a,b)=> (a.tanggal||'').localeCompare(b.tanggal||'') || a.createdAt - b.createdAt).forEach(rec=>{
+    const key = cmNormUnit(rec.noUnit), serial = cmSerial(rec.tanggal);
+    const base = { rec, unit: rec.noUnit, tanggal: rec.tanggal };
+    let n = idx[key];
+    if(n){
+      const row = db.rows[n];
+      const existing = ['J', ...CM_DB_RECOM].map(c=>cmCellVal(db, row, n, c)).filter(v=>typeof v === 'number');
+      if(existing.indexOf(serial) !== -1){ actions.push({ ...base, tipe:'lewati', row:n, ket:'Tanggal ini sudah tercatat di database.' }); return; }
+      if(cmCellVal(db, row, n, 'J') === ''){
+        cmSetCell(db, row, n, 'J', 'n', serial, (cmCellEl(row, n, 'J')||{getAttribute:()=>null}).getAttribute('s') || sOf('J'));
+        actions.push({ ...base, tipe:'awal', row:n, ket:'Tanggal Commissioning Awal (baris ' + n + ')' });
+        return;
+      }
+      const col = CM_DB_RECOM.find(c=> cmCellVal(db, row, n, c) === '');
+      if(!col){ actions.push({ ...base, tipe:'penuh', row:n, ket:'Kolom Recomissioning 1–10 sudah penuh.' }); return; }
+      cmSetCell(db, row, n, col, 'n', serial, (cmCellEl(row, n, col)||{getAttribute:()=>null}).getAttribute('s') || sOf('J'));
+      actions.push({ ...base, tipe:'recom', row:n, ket:'Aktual Recomissioning ke-' + (CM_DB_RECOM.indexOf(col)+1) + ' (baris ' + n + ')' });
+      return;
+    }
+    const nr = nextEmpty();
+    if(!nr){ actions.push({ ...base, tipe:'penuh', ket:'Tidak ada baris kosong tersisa di tabel Rawdata.' }); return; }
+    const row = db.rows[nr];
+    const put = (col, kind, val)=>{ const c = cmCellEl(row, nr, col); cmSetCell(db, row, nr, col, kind, val, sOf(col) || (c ? c.getAttribute('s') : null)); };
+    put('B','s', rec.noUnit);
+    put('C','s','Sandai');
+    put('D','s', CM_DB_JENIS[rec.jenisUnit] || rec.jenisUnit);
+    put('E','s', cmPtDot(rec.perusahaan));
+    if(rec.merek) put('F','s', rec.merek);
+    put('G','s', rec.noUnit);
+    if(rec.tahun) put('H','n', parseInt(rec.tahun,10));
+    put('I','s','Ready');
+    put('J','n', serial);
+    idx[key] = nr; lastFilled = nr;
+    actions.push({ ...base, tipe:'baru', row:nr, ket:'Unit BARU ditambahkan di baris ' + nr });
+  });
+  db.actions = actions;
+  return actions;
+}
+
+async function cmDbBlob(db){
+  db.zip.file(db.path, new XMLSerializer().serializeToString(db.doc));
+  let wbx = await db.zip.file('xl/workbook.xml').async('string');
+  wbx = /<calcPr[^>]*\/>/.test(wbx)
+    ? wbx.replace(/<calcPr([^>]*?)\/>/, (m, a)=> /fullCalcOnLoad/.test(a) ? m : '<calcPr' + a + ' fullCalcOnLoad="1"/>')
+    : wbx.replace('</workbook>', '<calcPr fullCalcOnLoad="1"/></workbook>');
+  db.zip.file('xl/workbook.xml', wbx);
+  return await db.zip.generateAsync({ type:'blob', compression:'DEFLATE', mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+
+// ---- UI ----
+function cmPendingSync(){
+  return cmRecords.filter(r=> !r.excelSync && cmEfektif(r).indexOf('CLOSE') === 0);
+}
+function cmUpdateSyncInfo(){
+  const el = $('cmSyncInfo'); if(!el) return;
+  const n = cmPendingSync().length, open = cmRecords.filter(r=>cmEfektif(r) === 'OPEN').length;
+  el.innerHTML = `<b>${n}</b> commissioning lulus (Close) belum masuk database Excel` + (open ? ` · <b>${open}</b> masih Open (belum dimasukkan)` : '');
+}
+$('cmDbCheckBtn').addEventListener('click', async ()=>{
+  const f = $('cmDbFile').files[0];
+  if(!f){ showToast('Pilih dulu file Excel Dashboard Komisioning (.xlsx).'); return; }
+  const pending = cmPendingSync();
+  if(pending.length === 0){ showToast('Tidak ada commissioning baru untuk dimasukkan.'); return; }
+  if(typeof JSZip === 'undefined'){ showToast('Library JSZip belum termuat — cek koneksi internet.'); return; }
+  $('cmDbPreview').innerHTML = '<div class="hint">Memeriksa database...</div>';
+  $('cmDbDownloadBtn').style.display = 'none';
+  try{
+    cmDb = await cmDbLoad(await f.arrayBuffer(), f.name);
+    const acts = cmDbApply(cmDb, pending);
+    const lbl = { baru:'🆕 Unit baru', recom:'🔁 Recomissioning', awal:'📅 Commissioning awal', lewati:'⏭️ Dilewati', penuh:'⚠️ Tidak bisa' };
+    $('cmDbPreview').innerHTML = acts.map(a=>`<div class="ticket" style="padding:10px 12px;border-left-color:${a.tipe==='lewati'||a.tipe==='penuh'?'var(--mod)':'var(--low)'};">
+      <div class="ticket-top"><span class="ticket-no">${cmEsc(a.unit)} · ${cmEsc(a.tanggal)}</span><span class="ticket-status" style="background:#EEF2F6;">${lbl[a.tipe]}</span></div>
+      <div class="ticket-txt">${cmEsc(a.ket)}</div></div>`).join('');
+    const ok = acts.filter(a=>a.tipe==='baru'||a.tipe==='recom'||a.tipe==='awal').length;
+    $('cmDbDownloadBtn').style.display = ok ? '' : 'none';
+    $('cmDbDownloadBtn').textContent = 'Unduh Excel Terupdate (' + ok + ' data)';
+  }catch(err){
+    console.error(err); cmDb = null;
+    $('cmDbPreview').innerHTML = '<div class="hint" style="color:var(--extreme);">Gagal membaca file: ' + cmEsc(err.message || err) + '</div>';
+  }
+});
+$('cmDbDownloadBtn').addEventListener('click', async ()=>{
+  if(!cmDb) return;
+  const b = $('cmDbDownloadBtn'); b.disabled = true;
+  try{
+    const blob = await cmDbBlob(cmDb);
+    const a = document.createElement('a');
+    const nm = cmDb.name.replace(/\.xlsx$/i,'');
+    a.href = URL.createObjectURL(blob);
+    a.download = nm + '_UPDATE_' + new Date().toISOString().slice(0,10) + '.xlsx';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    const done = cmDb.actions.filter(x=>x.tipe==='baru'||x.tipe==='recom'||x.tipe==='awal'||x.tipe==='lewati');
+    for(const x of done){
+      try{ await db.collection(CM_COLLECTION).doc(x.rec.id).update({ excelSync:{ at: Date.now(), tipe:x.tipe, baris:x.row||null, file:a.download } }); }catch(e){ console.warn(e); }
+    }
+    showToast('Excel terupdate diunduh. Gunakan file ini sebagai database berikutnya.');
+    cmDb = null; $('cmDbDownloadBtn').style.display = 'none'; $('cmDbPreview').innerHTML = ''; $('cmDbFile').value = '';
+  }catch(err){ console.error(err); showToast('Gagal membuat file Excel: ' + (err.message||err)); }
+  b.disabled = false;
+});
+
+// ====== END COMMISSIONING ======
 
 updateCounter();
 
