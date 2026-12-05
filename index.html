@@ -643,8 +643,72 @@
   </div>
 
   <main>
-    <!-- ===== HOME SCREEN ===== -->
-    <div class="view active" id="view-home">
+    <!-- ===== MENU DEPAN (setelah login) ===== -->
+    <div class="view active" id="view-top">
+      <div class="module-card" id="openHseMenu">
+        <div class="module-icon" style="background:var(--steel);">🦺</div>
+        <div class="module-text">
+          <div class="module-title">HSE</div>
+          <div class="module-desc">KTA-TTA, CITA Blast, SpeedGun, KIMPER, Commissioning, Daily Activity.</div>
+        </div>
+        <div class="module-arrow">→</div>
+      </div>
+      <div class="module-card" id="openPhMenu">
+        <div class="module-icon" style="background:#B91C1C;">🏅</div>
+        <div class="module-text">
+          <div class="module-title">PENGAWAS HEBAT</div>
+          <div class="module-desc">Batch I sampai Batch VI: P5M, Inspeksi, Observasi, Coaching &amp; Counseling.</div>
+        </div>
+        <div class="module-arrow">→</div>
+      </div>
+    </div>
+
+    <!-- ===== MENU PENGAWAS HEBAT ===== -->
+    <div class="view" id="view-ph">
+      <button class="export-btn secondary" id="phBackBtn" style="margin-bottom:14px;">← Menu Utama</button>
+      <div class="section-label">PENGAWAS HEBAT</div>
+      <div class="module-card" id="phDashCard" style="border-left:5px solid #B91C1C;">
+        <div class="module-icon" style="background:#1F3A5F;">📊</div>
+        <div class="module-text"><div class="module-title">Dashboard Pengawas Hebat</div><div class="module-desc">Rekap input P5M, Inspeksi, Observasi, Coaching &amp; Counseling per nama.</div></div>
+        <div class="module-arrow">→</div>
+      </div>
+            <div class="module-card ph-card" data-batch="1">
+        <div class="module-icon" style="background:#B91C1C;font-family:'Manrope',sans-serif;font-weight:800;font-size:20px;color:#fff;">I</div>
+        <div class="module-text"><div class="module-title">Pengawas Hebat Batch I</div><div class="module-desc">P5M, Inspeksi, Observasi, Coaching &amp; Counseling.</div></div>
+        <div class="module-arrow">→</div>
+      </div>
+      <div class="module-card ph-card" data-batch="2">
+        <div class="module-icon" style="background:#B91C1C;font-family:'Manrope',sans-serif;font-weight:800;font-size:20px;color:#fff;">II</div>
+        <div class="module-text"><div class="module-title">Pengawas Hebat Batch II</div><div class="module-desc">P5M, Inspeksi, Observasi, Coaching &amp; Counseling.</div></div>
+        <div class="module-arrow">→</div>
+      </div>
+      <div class="module-card ph-card" data-batch="3">
+        <div class="module-icon" style="background:#B91C1C;font-family:'Manrope',sans-serif;font-weight:800;font-size:20px;color:#fff;">III</div>
+        <div class="module-text"><div class="module-title">Pengawas Hebat Batch III</div><div class="module-desc">P5M, Inspeksi, Observasi, Coaching &amp; Counseling.</div></div>
+        <div class="module-arrow">→</div>
+      </div>
+      <div class="module-card ph-card" data-batch="4">
+        <div class="module-icon" style="background:#B91C1C;font-family:'Manrope',sans-serif;font-weight:800;font-size:20px;color:#fff;">IV</div>
+        <div class="module-text"><div class="module-title">Pengawas Hebat Batch IV</div><div class="module-desc">P5M, Inspeksi, Observasi, Coaching &amp; Counseling.</div></div>
+        <div class="module-arrow">→</div>
+      </div>
+      <div class="module-card ph-card" data-batch="5">
+        <div class="module-icon" style="background:#B91C1C;font-family:'Manrope',sans-serif;font-weight:800;font-size:20px;color:#fff;">V</div>
+        <div class="module-text"><div class="module-title">Pengawas Hebat Batch V</div><div class="module-desc">P5M, Inspeksi, Observasi, Coaching &amp; Counseling.</div></div>
+        <div class="module-arrow">→</div>
+      </div>
+      <div class="module-card ph-card" data-batch="6">
+        <div class="module-icon" style="background:#B91C1C;font-family:'Manrope',sans-serif;font-weight:800;font-size:20px;color:#fff;">VI</div>
+        <div class="module-text"><div class="module-title">Pengawas Hebat Batch VI</div><div class="module-desc">P5M, Inspeksi, Observasi, Coaching &amp; Counseling.</div></div>
+        <div class="module-arrow">→</div>
+      </div>
+    </div>
+
+    <div class="view" id="view-ph2"><div id="phBody"></div></div>
+
+    <!-- ===== MENU HSE ===== -->
+    <div class="view" id="view-home">
+      <button class="export-btn secondary" id="hseBackBtn" style="margin-bottom:14px;">← Menu Utama</button>
       <div class="module-card" id="openKtaTta">
         <div class="module-icon" style="background:var(--steel);">📋</div>
         <div class="module-text">
@@ -1550,7 +1614,10 @@ function isKimperUser(){
   const session = checkAlreadyLoggedIn();
   return !!session && KIMPER_ACCESS_NIK.indexOf(normalizeNik(session.nik)) !== -1;
 }
+function isHseTeam(){ return isKimperUser() || isAdminUser() || (typeof isDailyUser==='function' && isDailyUser()); }
 function kpToggleHomeCard(){
+  const hm = document.getElementById('openHseMenu');
+  if(hm){ const ok = isHseTeam(); hm.style.opacity = ok ? '' : '0.6'; const ar = hm.querySelector('.module-arrow'); if(ar) ar.textContent = ok ? '→' : '🔒'; }
   const c = document.getElementById('openKimper');
   if(c) c.style.display = isKimperUser() ? '' : 'none';
   const cmc = document.getElementById('openCommissioning');
@@ -3904,9 +3971,10 @@ function showToast(msg){
   setTimeout(()=>t.classList.remove('show'), 2200);
 }
 
-function goHome(){
+function goHome(target){
+  const id = (typeof target === 'string') ? target : 'view-top';
   document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
-  $('view-home').classList.add('active');
+  $(id).classList.add('active');
   kpToggleHomeCard();
   $('ktattaTabs').style.display = 'none';
   $('blastTabs').style.display = 'none';
@@ -3915,8 +3983,13 @@ function goHome(){
   if($('kimperTabs')) $('kimperTabs').style.display = 'none'; if($('cmTabs')) $('cmTabs').style.display = 'none'; if($('dailyTabs')) $('dailyTabs').style.display = 'none';
   $('counterBadge').style.display = 'none';
   $('brandTitleText').textContent = 'CITA MOBILE';
-  $('brandSubtitle').textContent = 'PICA Field Report';
+  $('brandSubtitle').textContent = id==='view-ph' ? 'Pengawas Hebat' : (id==='view-home' ? 'HSE' : 'Menu Utama');
 }
+$('openHseMenu').addEventListener('click', ()=>{ if(!isHseTeam()){ showToast('Menu HSE khusus Departemen HSE. Akses tidak tersedia untuk departemen lain.'); return; } goHome('view-home'); });
+$('openPhMenu').addEventListener('click', ()=>goHome('view-ph'));
+$('hseBackBtn').addEventListener('click', ()=>goHome());
+$('phBackBtn').addEventListener('click', ()=>goHome());
+
 
 function openKtaTtaModule(){
   pendingCm = null;
@@ -4017,7 +4090,7 @@ document.querySelectorAll('#mitraTabs .tab').forEach(tab=>{
   });
 });
 
-$('homeBtn').addEventListener('click', goHome);
+$('homeBtn').addEventListener('click', ()=>goHome());
 $('openKtaTta').addEventListener('click', openKtaTtaModule);
 $('openBlast').addEventListener('click', openBlastModule);
 $('openSpeedgun').addEventListener('click', openSpeedgunModule);
@@ -4957,6 +5030,163 @@ function openCommissioningModule(){
   if(!$('cm_tanggal').value) cmResetForm();
 }
 $('openCommissioning').addEventListener('click', openCommissioningModule);
+
+// ====== PENGAWAS HEBAT ======
+const PH_COLLECTION = 'ph_records';
+const PH_ROMAN = ['','I','II','III','IV','V','VI'];
+const PH_JADWAL = {1:'Training 25–26 Nov · Uji 28 Des 2026',2:'Training 30 Nov–1 Des · Uji 4 Jan 2027',3:'Training 2–3 Des · Uji 4 Jan 2027',4:'Training 7–8 Des · Uji 11 Jan 2027',5:'Training 9–10 Des · Uji 11 Jan 2027',6:'Training 14–15 Des · Uji 18 Jan 2027'};
+const PH_PESERTA = [[1, "CMI210300165", "Sandi Oktapiandi", "CSR Supervisor", "CSR & Security"], [1, "CMI240600225", "Adas Karyo", "Mechanic Supervisor", "Eksplorasi"], [1, "CMI190800134", "Nurfianto", "Drilling Supervisor", "Eksplorasi"], [1, "CMI261200640", "Astri Septiyana", "Exploration Database Supervisor", "Eksplorasi"], [1, "CMI181000096", "Dedy Sancoko", "Exploration Supervisor", "Eksplorasi"], [1, "CMI180800091", "Jefri Andris Rumbay", "Wellsite Supervisor", "Eksplorasi"], [1, "CMI181200104", "Teguh Widiharto", "Test Pit Supervisor", "Eksplorasi"], [1, "CMI230200196", "Andy Refa Novrianto", "Test Pit Supervisor", "Eksplorasi"], [1, "CMI260900595", "Ferry Cahyadi", "Chef Kantin", "HRGA"], [1, "CMI260100406", "Idola Kulana", "Safety & Assesment Supervisor", "HSE"], [1, "CMI090100027", "Isnadi", "LA Supervisor", "LA"], [1, "CMI240541521", "Ahmad Sabikun, S.T", "Act. MCR Superintendent", "MCR"], [1, "CMI260100417", "Depi Rudiana", "Data Processing Supervisor", "MPE & Survey"], [1, "CMI250700305", "Romy Abdul Hanif", "Mine Planner Supervisor", "MPE & Survey"], [1, "CMI250641554", "Frananta Purba", "Mining Supervisor", "Production & Project"], [1, "CMI250800323", "Tri Angga Sakti", "Hauling Supervisor", "Production & Project"], [1, "CMI250900344", "M. Rasmi Sawaludin", "Port Plan Barging Supervisor", "QC & QA"], [2, "CMI240500224", "Aron Jontua Tarigan", "Wellsite Supervisor", "Eksplorasi"], [2, "CMI190600127", "Budi Harsono", "Act. Mapping Superintendent", "Eksplorasi"], [2, "CMI181100101", "Nur Abidin", "Test Pit Supervisor", "Eksplorasi"], [2, "CMI181200105", "Yadi Nuryadi", "Drilling Supervisor", "Eksplorasi"], [2, "CMI100300035", "Alianto", "Licensing Supervisor", "Eksplorasi"], [2, "CMI260700538", "Irsyadul Fikri", "GA Supervisor", "HRGA"], [2, "CMI260900572", "Adri Muhammad Taher", "Safety & Assesment Supervisor", "HSE"], [2, "CMI230900208", "Aldice Sekar Arum R", "Compliance Supervisor", "HSE"], [2, "CMI260500495", "Faldy Alfian Namara, S.T", "Exploration Surveyor", "MPE & Survey"], [2, "CMI260700540", "Rahman Ali", "Port Supervisor", "Marine"], [2, "CMI250900331", "Wahyu Risky Nugroho", "Traffic Supervisor", "Marine"], [2, "CMI250900337", "Rosid Witandra", "Port Maintenance Supervisor", "Marine"], [2, "CMI250900343", "Mohammad Rochim", "Plant Supervisor", "Plant"], [2, "CMI250800318", "Leonardo Defredo Dwi Parant Kusuma", "Project Road Supervisor", "Production & Project"], [2, "CMI260300455", "M. Shafa Marwah", "Witness Supervisor", "QC & QA"], [2, "CMI2505000113", "Tia Setiawati", "Act. Supervisor Reclamation", "Reclamation"], [3, "CMI181200106", "Azis Ramdani", "Mechanic Supervisor", "Eksplorasi"], [3, "CMI181000098", "Lestari Yudiarjo", "Test Pit Supervisor", "Eksplorasi"], [3, "CMI250700304", "Rio Bagas Prakoso", "Wellsite Supervisor", "Eksplorasi"], [3, "CMI190800133", "Hasan Ansori", "Drilling Supervisor", "Eksplorasi"], [3, "CMI260700564", "Titis Diyat Fadhillah", "Exploration Database Supervisor", "Eksplorasi"], [3, "CMI260300423", "Arif Munandar", "IR Supervisor", "HRGA"], [3, "CMI250600300", "Agus Novianto", "Safety & Assesment Supervisor", "HSE"], [3, "CMI250800316", "Ichsan Nul Hakim", "Mine Engineer Supervisor", "MPE & Survey"], [3, "CMI250741532", "Yafet Rumengan", "Project Pond Supervisor", "Production & Project"], [3, "CMI200900158", "Santi Dwi Cahyati", "FA Supervisor", "Production Support"], [3, "CMI250600302", "Mohammad Siswo", "Stockpile Supervisor", "QC & QA"], [4, "CMI180900093", "Setiyono", "Test Pit Supervisor", "Eksplorasi"], [4, "CMI210400167", "Kristiani Noviantika Tadong", "Exploration Database Supervisor", "Eksplorasi"], [4, "CMI250600293", "Rudi Romana", "Exploration Supervisor", "Eksplorasi"], [4, "CMI260400493", "Widya Apriana Mukti Wibowo", "Exploration Preparation Supervisor", "Eksplorasi"], [4, "CMI230200195", "Resty Yulia Rahman", "Mapping Supervisor", "Eksplorasi"], [4, "CMI260900596", "Dede Frima", "Logistic Supervisor", "Logistic"], [4, "CMI250500285", "Muhamad Imam Naro, S.T", "Mining Surveyor", "MPE & Survey"], [4, "CMI250900332", "Bobby Hendrick Christian", "Port Supervisor", "Marine"], [4, "CMI250900334", "Benyamin Masu", "Traffic Supervisor", "Marine"], [4, "CMI260600549", "Safrudin Susilo Wardi", "Project Road Supervisor", "Production & Project"], [4, "CMI250541531", "Silvian Kurniawan", "Mining Supervisor", "Production & Project"], [4, "CMI171200075", "Ahmad Sofian", "Sample Preparation Supervisor", "QC & QA"], [4, "CMI161000056", "Suratman", "Laboratorium Supervisor", "QC & QA"], [4, "CMI180900092", "Kunkun Kurnia", "Reclamation Supervisor", "Reclamation"], [5, "CMI260600506", "Leonardo Manullang", "Community Empowerment Supervisor", "Exrel & CSR"], [5, "CMI190800139", "Ferry Anggara Putra", "Exploration Preparation Supervisor", "Eksplorasi"], [5, "CMI230341616", "Harnas Ananta Putra", "Data Processing Supervisor", "Eksplorasi"], [5, "CMI260600492", "Alfian Maulana", "HSE & Reclamation Supervisor", "Eksplorasi"], [5, "CMI260600516", "Najib Atif Hamami", "Resources Geologist Supervisor", "Eksplorasi"], [5, "CMI180700087", "Jhon Yohanes Pairin", "Corporate Social Responsibility Supervisor", "Eksplorasi"], [5, "CMI200600154", "Maya", "HR Supervisor", "HRGA"], [5, "CMI240800152", "Alfiansyah", "Health Supervisor", "HSE"], [5, "CMI170300060", "Choriza A Setiawan", "LA Supervisor", "LA"], [5, "CMI250500292", "Ikhsan Ega Novanto", "Logistic Supervisor", "Logistic"], [5, "CMI260600550", "Aji Sugiantoro", "Mining Surveyor", "MPE & Survey"], [5, "CMI260300442", "Muhammad Daffa Naufaldy", "Mine Planner Supervisor", "MPE & Survey"], [5, "CMI260700553", "Dewanata Ardiansah", "Port Supervisor", "Marine"], [5, "CMI261000617", "M. Ridwan D.", "Act. Port Maintenance Supervisor", "Marine"], [5, "CMI250900335", "Vian Rosyadi Nugraha", "Project Pond Supervisor", "Production & Project"], [5, "CMI251200370", "Hamesh J.R. Effenson", "Grade Control Supervisor", "QC & QA"], [6, "CMI260200444", "Boris Yeltsin Rumapea", "CSR Supervisor", "CSR & Security"], [6, "CMI181200107", "Hafsah", "Exploration Database Supervisor", "Eksplorasi"], [6, "CMI261000611", "Surya Dirja", "Safety Supervisor", "Eksplorasi"], [6, "CMI231100069", "Rini", "General Affairs & Logistics Supervisor", "Eksplorasi"], [6, "CMI080800024", "Mimi Sandra", "HR Development Supervisor", "Eksplorasi"], [6, "CMI181100100", "Iyep Supriadi", "Exploration Supervisor", "Eksplorasi"], [6, "CMI181200103", "Fajar Susanto", "General Affairs & Logistics Supervisor", "Eksplorasi"], [6, "CMI181200110", "Suberto Simanjuntak", "Act. Exploration Superintendent", "Eksplorasi"], [6, "CMI260700558", "Devara Farand Suharjito", "Mapping Supervisor", "Eksplorasi"], [6, "CMI191041604", "Hadi Suryadi", "Head Chef", "HRGA"], [6, "CMI260900612", "Andi Fatawari DM", "Training Center Supervisor", "HSE"], [6, "CMI260900599", "Andi Kusbas Mantoro", "Supervisor Data Processing", "MPE & Survey"], [6, "CMI260200432", "Muhammad Zulfa Irsyad", "Project Surveyor", "MPE & Survey"], [6, "CMI250800329", "Febryan Aldo Overstiano Rahardjo", "Port Supervisor", "Marine"], [6, "CMI251200449", "Anton Agus Santoso", "Act. Production & Hauling Superintendent", "Production & Project"], [6, "CMI260800582", "Sulaeman", "Hauling Supervisor", "Production & Project"], [6, "CMI120500049", "Muhammad Mustafid", "Project Electric Supervisor", "Production & Project"], [6, "CMI260600543", "Yoga Wishnu Pradana", "Mining Supervisor", "Production & Project"], [6, "CMI250700308", "M. Jumadi", "Grade Control Supervisor", "QC & QA"]].map(a=>({batch:a[0],nik:a[1],nama:a[2],jabatan:a[3],dept:a[4]}));
+const PH_TOOLS = {
+  P5M:{icon:'🗣️',color:'#1D4ED8',title:'P5M',desc:'Pembicaraan 5 Menit sebelum bekerja.',fields:[
+    ['tanggal','Tanggal','date'],['lokasi','Lokasi / Area','text'],['topik','Topik P5M','text'],['jumlah','Jumlah Peserta P5M','number'],
+    ['uraian','Uraian / Poin yang disampaikan','textarea'],['tindak','Tindak Lanjut','textarea']]},
+  Inspeksi:{icon:'🔍',color:'#0F766E',title:'INSPEKSI',desc:'Inspeksi area kerja oleh pengawas.',fields:[
+    ['tanggal','Tanggal','date'],['lokasi','Lokasi / Area','text'],['objek','Objek yang Diinspeksi','text'],
+    ['hasil','Hasil','select',['Tidak Ada Temuan','Ada Temuan']],['uraian','Uraian Temuan','textarea'],['tindak','Tindakan Perbaikan','textarea'],
+    ['status','Status','select',['Open','Close']]]},
+  Observasi:{icon:'👁️',color:'#B45309',title:'OBSERVASI',desc:'Observasi pekerjaan & perilaku kerja.',fields:[
+    ['tanggal','Tanggal','date'],['lokasi','Lokasi / Area','text'],['pekerja','Nama Pekerja yang Diobservasi','text'],['pekerjaan','Pekerjaan / Aktivitas','text'],
+    ['hasil','Hasil Observasi','select',['Perilaku Aman','Perilaku Tidak Aman']],['uraian','Uraian','textarea'],['tindak','Tindak Lanjut','textarea']]},
+  Coaching:{icon:'🤝',color:'#6D28D9',title:'COACHING & COUNSELING',desc:'Pembinaan dan konseling pekerja.',fields:[
+    ['tanggal','Tanggal','date'],['jenis','Jenis','select',['Coaching','Counseling']],['pekerja','Nama Pekerja','text'],['topik','Topik / Permasalahan','text'],
+    ['uraian','Uraian / Hasil Pembahasan','textarea'],['komitmen','Komitmen & Tindak Lanjut','textarea']]}
+};
+const PH_KEYS = Object.keys(PH_TOOLS);
+let phRecs = [], phSubscribed = false, phSt = {screen:'batches'};
+function phEsc(s){ return String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function phMe(){ const s = checkAlreadyLoggedIn(); if(!s) return null; return PH_PESERTA.find(p=>normalizeNik(p.nik)===normalizeNik(s.nik)) || null; }
+function phCanAct(p){ const s = checkAlreadyLoggedIn(); if(!s) return false; return isHseTeam() || normalizeNik(s.nik)===normalizeNik(p.nik); }
+function phCount(nik, tool){ return phRecs.filter(r=>normalizeNik(r.nik)===normalizeNik(nik) && (!tool || r.tool===tool)).length; }
+function phSubscribe(){
+  if(phSubscribed) return; phSubscribed = true;
+  db.collection(PH_COLLECTION).onSnapshot(snap=>{
+    phRecs = safeDocs(snap);
+    phRecs.sort((a,b)=> String(b.tanggal||'').localeCompare(String(a.tanggal||'')) || (b.createdAtMs||0)-(a.createdAtMs||0));
+    if($('view-ph2').classList.contains('active')) phRender();
+  }, err=>{ console.error('ph_records', err); showToast('Data Pengawas Hebat belum bisa dimuat (cek aturan Firestore).'); });
+}
+function phOpen(screen, extra){ phSt = Object.assign({screen}, extra||{}); document.querySelectorAll('.view').forEach(v=>v.classList.remove('active')); $('view-ph2').classList.add('active'); phSubscribe(); phRender(); window.scrollTo(0,0); }
+function phBack(){
+  const s = phSt.screen;
+  if(s==='batch' || s==='dash') return goHome('view-ph');
+  if(s==='tools') return phOpen('batch',{batch:phSt.batch});
+  if(s==='form' || s==='list') return phOpen('tools',{batch:phSt.batch,nik:phSt.nik});
+  goHome('view-ph');
+}
+function phBtn(id,label,style){ return `<button class="export-btn secondary" id="${id}" style="margin-bottom:12px;${style||''}">${label}</button>`; }
+function phRender(){
+  const el = $('phBody'); const s = phSt;
+  if(s.screen==='batch'){
+    const list = PH_PESERTA.filter(p=>p.batch===s.batch);
+    const me = phMe();
+    let h = phBtn('phBack','← Kembali') + `<div class="section-label">Pengawas Hebat Batch ${PH_ROMAN[s.batch]}</div><div class="shared-note" style="text-align:left;padding:0 0 10px;">${PH_JADWAL[s.batch]} · ${list.length} peserta</div>`;
+    h += list.map(p=>{
+      const mine = me && normalizeNik(me.nik)===normalizeNik(p.nik);
+      const ok = phCanAct(p);
+      return `<div class="module-card ph-person" data-nik="${phEsc(p.nik)}" style="padding:14px;margin-bottom:10px;${ok?'':'opacity:.7;'}">
+        <div class="module-text"><div class="module-title" style="font-size:15px;">${phEsc(p.nama)}${mine?' <span style="font-size:11px;color:#B91C1C;">(Anda)</span>':''}</div>
+        <div class="module-desc">${phEsc(p.jabatan)} · ${phEsc(p.dept)}</div>
+        <div class="module-desc" style="margin-top:4px;">Input: <b>${phCount(p.nik)}</b></div></div>
+        <div class="module-arrow">${ok?'→':'🔒'}</div></div>`;
+    }).join('');
+    el.innerHTML = h;
+    $('phBack').onclick = phBack;
+    el.querySelectorAll('.ph-person').forEach(c=>c.onclick=()=>{
+      const p = PH_PESERTA.find(x=>x.nik===c.dataset.nik);
+      if(!phCanAct(p)){ showToast('Menu ini hanya bisa dibuka oleh yang bersangkutan atau tim HSE.'); return; }
+      phOpen('tools',{batch:s.batch,nik:p.nik});
+    });
+  } else if(s.screen==='tools'){
+    const p = PH_PESERTA.find(x=>x.nik===s.nik);
+    let h = phBtn('phBack','← Daftar Peserta') + `<div class="section-label">${phEsc(p.nama)}</div><div class="shared-note" style="text-align:left;padding:0 0 10px;">${phEsc(p.jabatan)} · ${phEsc(p.dept)} · Batch ${PH_ROMAN[p.batch]}</div>`;
+    h += PH_KEYS.map(k=>{ const t=PH_TOOLS[k]; return `<div class="module-card ph-tool" data-tool="${k}" style="padding:16px;">
+      <div class="module-icon" style="background:${t.color};">${t.icon}</div>
+      <div class="module-text"><div class="module-title">${t.title}</div><div class="module-desc">${t.desc}</div><div class="module-desc" style="margin-top:4px;">Tersimpan: <b>${phCount(p.nik,k)}</b></div></div>
+      <div class="module-arrow">→</div></div>`; }).join('');
+    el.innerHTML = h; $('phBack').onclick = phBack;
+    el.querySelectorAll('.ph-tool').forEach(c=>c.onclick=()=>phOpen('form',{batch:s.batch,nik:s.nik,tool:c.dataset.tool}));
+  } else if(s.screen==='form' || s.screen==='list'){
+    const p = PH_PESERTA.find(x=>x.nik===s.nik), t = PH_TOOLS[s.tool];
+    let h = phBtn('phBack','← '+phEsc(p.nama)) + `<div class="section-label">${t.icon} ${t.title}</div>
+      <div style="display:flex;gap:8px;margin-bottom:12px;"><button class="export-btn ${s.screen==='form'?'':'secondary'}" id="phTabForm" style="flex:1;">Input Baru</button><button class="export-btn ${s.screen==='list'?'':'secondary'}" id="phTabList" style="flex:1;">Riwayat (${phCount(p.nik,s.tool)})</button></div>`;
+    if(s.screen==='form'){
+      h += t.fields.map(f=>{
+        const id='phf_'+f[0];
+        if(f[2]==='textarea') return `<label>${f[1]}</label><textarea id="${id}"></textarea>`;
+        if(f[2]==='select') return `<label>${f[1]}</label><select id="${id}"><option value="">— Pilih —</option>${f[3].map(o=>`<option>${o}</option>`).join('')}</select>`;
+        return `<label>${f[1]}</label><input type="${f[2]}" id="${id}"${f[2]==='number'?' min="0" inputmode="numeric"':''}>`;
+      }).join('') + `<button class="submit-btn" id="phSave" style="margin-top:14px;background:${t.color};">Simpan</button>`;
+      el.innerHTML = h;
+      const d=$('phf_tanggal'); if(d) d.value = cmLocalDate(new Date());
+      $('phSave').onclick = phSave;
+    } else {
+      const rows = phRecs.filter(r=>normalizeNik(r.nik)===normalizeNik(p.nik) && r.tool===s.tool);
+      h += rows.length ? rows.map(r=>`<div class="blast-post" style="padding:12px;margin-bottom:10px;"><div class="blast-post-meta" style="margin-bottom:6px;"><b>${phEsc(r.tanggal)}</b></div>`+
+        t.fields.filter(f=>f[0]!=='tanggal' && r[f[0]]).map(f=>`<div style="font-size:12.5px;margin-bottom:3px;"><span style="color:var(--ink-soft);">${f[1]}:</span> ${phEsc(r[f[0]])}</div>`).join('')+
+        (isAdminUser()?`<button class="logout-link phDel" data-id="${phEsc(r.id)}" style="color:var(--extreme);margin-top:6px;">Hapus</button>`:'')+`</div>`).join('') : '<div class="shared-note">Belum ada data.</div>';
+      el.innerHTML = h;
+      el.querySelectorAll('.phDel').forEach(b=>b.onclick=async()=>{ if(!confirm('Hapus data ini?')) return; try{ await db.collection(PH_COLLECTION).doc(b.dataset.id).delete(); showToast('Dihapus.'); }catch(e){ showToast('Gagal menghapus.'); } });
+    }
+    $('phBack').onclick = phBack;
+    $('phTabForm').onclick = ()=>phOpen('form',{batch:s.batch,nik:s.nik,tool:s.tool});
+    $('phTabList').onclick = ()=>phOpen('list',{batch:s.batch,nik:s.nik,tool:s.tool});
+  } else if(s.screen==='dash'){
+    const fb = s.fb || 0;
+    const list = PH_PESERTA.filter(p=>!fb || p.batch===fb);
+    const rows = list.map(p=>{ const c = PH_KEYS.map(k=>phCount(p.nik,k)); const last = (phRecs.find(r=>normalizeNik(r.nik)===normalizeNik(p.nik))||{}).tanggal||'-'; return {p,c,tot:c.reduce((a,b)=>a+b,0),last}; });
+    const tot = rows.reduce((a,r)=>a+r.tot,0), aktif = rows.filter(r=>r.tot>0).length;
+    const colTot = PH_KEYS.map((k,i)=>rows.reduce((a,r)=>a+r.c[i],0));
+    let h = phBtn('phBack','← Pengawas Hebat') + `<div class="section-label">Dashboard Pengawas Hebat</div>
+      <label>Batch</label><select id="phFb" style="margin-bottom:12px;"><option value="0">Semua Batch</option>${[1,2,3,4,5,6].map(i=>`<option value="${i}"${fb===i?' selected':''}>Batch ${PH_ROMAN[i]}</option>`).join('')}</select>
+      <div class="row2" style="margin-bottom:12px;"><div class="module-card" style="padding:12px;margin:0;display:block;"><div class="module-desc">Total Input</div><div class="module-title" style="font-size:24px;">${tot}</div></div>
+      <div class="module-card" style="padding:12px;margin:0;display:block;"><div class="module-desc">Peserta Sudah Input</div><div class="module-title" style="font-size:24px;">${aktif} / ${list.length}</div></div></div>
+      <div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;background:#fff;">
+      <thead><tr style="background:#1F3A5F;color:#fff;"><th style="padding:6px;text-align:left;">Nama</th><th style="padding:6px;">Batch</th>${PH_KEYS.map(k=>`<th style="padding:6px;">${k==='Coaching'?'Coach.':k}</th>`).join('')}<th style="padding:6px;">Total</th><th style="padding:6px;">Terakhir</th></tr></thead><tbody>`+
+      rows.map(r=>`<tr style="border-bottom:1px solid var(--line);"><td style="padding:6px;">${phEsc(r.p.nama)}</td><td style="padding:6px;text-align:center;">${PH_ROMAN[r.p.batch]}</td>${r.c.map(n=>`<td style="padding:6px;text-align:center;${n?'':'color:#9AA0A6;'}">${n}</td>`).join('')}<td style="padding:6px;text-align:center;font-weight:700;">${r.tot}</td><td style="padding:6px;text-align:center;">${phEsc(r.last)}</td></tr>`).join('')+
+      `<tr style="background:#F3F4F6;font-weight:800;"><td style="padding:6px;">TOTAL</td><td></td>${colTot.map(n=>`<td style="padding:6px;text-align:center;">${n}</td>`).join('')}<td style="padding:6px;text-align:center;">${tot}</td><td></td></tr></tbody></table></div>
+      <button class="submit-btn" id="phExport" style="margin-top:14px;">⬇ Export Excel</button>`;
+    el.innerHTML = h; $('phBack').onclick = phBack; $('phExport').onclick = ()=>phExport(fb); $('phFb').onchange = e=>phOpen('dash',{fb:parseInt(e.target.value,10)});
+  }
+}
+async function phSave(){
+  const s = phSt, p = PH_PESERTA.find(x=>x.nik===s.nik), t = PH_TOOLS[s.tool];
+  if(!phCanAct(p)){ showToast('Tidak diizinkan.'); return; }
+  const rec = {tool:s.tool, batch:p.batch, nik:p.nik, nama:p.nama, dept:p.dept, createdAtMs:Date.now(), createdBy:(checkAlreadyLoggedIn()||{}).nama||''};
+  for(const f of t.fields){ const v = ($('phf_'+f[0]).value||'').trim().slice(0,2000); rec[f[0]] = v; }
+  if(!rec.tanggal){ showToast('Tanggal wajib diisi.'); return; }
+  const first = t.fields.find(f=>f[0]!=='tanggal');
+  if(!rec[first[0]]){ showToast(first[1]+' wajib diisi.'); return; }
+  $('phSave').disabled = true;
+  try{ await db.collection(PH_COLLECTION).add(rec); showToast('Tersimpan.'); phOpen('list',{batch:s.batch,nik:s.nik,tool:s.tool}); }
+  catch(e){ console.error(e); showToast('Gagal menyimpan. Cek koneksi / aturan Firestore.'); $('phSave').disabled = false; }
+}
+async function phExport(fb){
+  fb = fb||0;
+  try{
+    showToast('Menyiapkan file Excel...');
+    const wb = new ExcelJS.Workbook(); wb.creator = 'CITA MOBILE — HSE PT CMI Site Sandai';
+    const hdr = ws=>{ const r=ws.getRow(1); r.font={bold:true,color:{argb:'FFFFFFFF'}}; r.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF1F3A5F'}}; r.alignment={vertical:'middle',horizontal:'center',wrapText:true}; ws.views=[{state:'frozen',ySplit:1}]; };
+    const ws = wb.addWorksheet('Rekap');
+    ws.columns = [{header:'No',width:5},{header:'Batch',width:7},{header:'NIK',width:16},{header:'Nama',width:30},{header:'Jabatan',width:34},{header:'Departemen',width:20},...PH_KEYS.map(k=>({header:PH_TOOLS[k].title,width:14})),{header:'Total',width:8}];
+    PH_PESERTA.filter(p=>!fb||p.batch===fb).forEach((p,i)=>{ const c=PH_KEYS.map(k=>phCount(p.nik,k)); ws.addRow([i+1,PH_ROMAN[p.batch],p.nik,p.nama,p.jabatan,p.dept,...c,c.reduce((a,b)=>a+b,0)]); });
+    hdr(ws);
+    PH_KEYS.forEach(k=>{
+      const t=PH_TOOLS[k], w=wb.addWorksheet(t.title.replace('&','dan').slice(0,28));
+      w.columns = [{header:'Batch',width:7},{header:'Nama Peserta',width:28},{header:'Departemen',width:18},...t.fields.map(f=>({header:f[1],width:f[2]==='textarea'?44:20}))];
+      phRecs.filter(r=>r.tool===k && (!fb||r.batch===fb)).slice().sort((a,b)=>String(a.tanggal).localeCompare(String(b.tanggal))).forEach(r=>w.addRow([PH_ROMAN[r.batch],r.nama,r.dept,...t.fields.map(f=>r[f[0]]||'')]));
+      hdr(w);
+    });
+    const buf = await wb.xlsx.writeBuffer();
+    const url = URL.createObjectURL(new Blob([buf],{type:'application/octet-stream'}));
+    const a = document.createElement('a'); a.href=url; a.download='Rekap_Pengawas_Hebat_'+(fb?'Batch_'+PH_ROMAN[fb]+'_':'')+cmLocalDate(new Date())+'.xlsx';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+    showToast('File Excel berhasil diunduh.');
+  }catch(e){ console.error(e); showToast('Gagal membuat file Excel.'); }
+}
+$('phDashCard').addEventListener('click', ()=>phOpen('dash',{fb:0}));
+document.querySelectorAll('.ph-card').forEach(c=>c.addEventListener('click', ()=>phOpen('batch',{batch:parseInt(c.dataset.batch,10)})));
+// ====== END PENGAWAS HEBAT ======
+
 document.querySelectorAll('#cmTabs .tab').forEach(tab=>{
   tab.addEventListener('click', ()=>{
     document.querySelectorAll('#cmTabs .tab').forEach(t=>t.classList.remove('active'));
