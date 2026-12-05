@@ -2,7 +2,7 @@
  * CITA MOBILE — penerima data Daily Activity → sheet "Input" di Daily Monitoring HSE Site Sandai.
  *
  * Pemasangan: buka Google Sheet (hasil "Save as Google Sheets") > Extensions > Apps Script >
- * hapus isi lama, tempel kode ini > ganti SECRET > Deploy > New deployment > Web app
+ * hapus isi lama, tempel kode ini > Deploy > New deployment > Web app
  * (Execute as: Me, Who has access: Anyone) > salin URL Web App.
  *
  * Jika script dibuat dari script.google.com (bukan dari menu Ekstensi di dalam Sheet), isi SPREADSHEET_ID.
@@ -10,14 +10,16 @@
  * H Jam Mulai, I Jam Selesai, K Status, L Keterangan. Kolom abu-abu (rumus) tidak disentuh.
  * ID entri aplikasi disimpan di kolom AX ("ID App") supaya edit/hapus bisa menemukan barisnya.
  */
-const SECRET = 'cita-cc896bdc7e5b';   // harus sama dengan DAILY_SYNC_SECRET di index.html
+// Keamanan: setiap kiriman dari aplikasi wajib membawa token login akun Firebase karyawan (idToken).
+// Token diperiksa langsung ke server Firebase, jadi tidak ada lagi kata sandi yang tertulis di aplikasi.
+const FIREBASE_API_KEY = 'AIzaSyDF2bvepFq0zgFH9NBitpc3K2rpDrBGRJs'; // sama dengan apiKey di index.html (bukan rahasia)
 const SPREADSHEET_ID = '1TY9rPfQQsMgYpmsR0FR1IL_f0buTIw9eiezxTR2pMfs'; // salin dari alamat Google Sheet: bagian antara /d/ dan /edit
 const SHEET_NAME = 'Input';
 const FIRST_ROW = 5;          // baris data pertama
 const ID_COL = 50;            // kolom AX
 const COL = { tanggal:2, nama:3, kegiatan:6, mulai:8, selesai:9, status:11, ket:12 };
 
-const VERSI = 'v7';
+const VERSI = 'v8';
 // Buka URL Web App di browser: kalau tampil teks ini, deployment sudah memakai kode terbaru.
 function doGet(){
   return ContentService.createTextOutput('CITA Daily Activity sync aktif · ' + VERSI);
@@ -26,7 +28,14 @@ function doGet(){
 function doPost(e){
   try{
     const req = JSON.parse(e.postData.contents);
-    if(req.secret !== SECRET) return out_({ok:false, error:'secret salah'});
+    if(!verifyKaryawan_(req.idToken)) return out_({ok:false, error:'login karyawan tidak sah, silakan login ulang di aplikasi'});
+    return handle_(req);
+  }catch(err){ return out_({ok:false, error:String(err)}); }
+}
+
+// Dipanggil setelah pengirim lolos pemeriksaan (doPost) atau dari uji coba di editor (tesKirim/tesHapus).
+function handle_(req){
+  try{
     const lock = LockService.getScriptLock(); lock.waitLock(60000);
     try{
       const ss = SPREADSHEET_ID ? SpreadsheetApp.openById(SPREADSHEET_ID) : SpreadsheetApp.getActiveSpreadsheet();
@@ -142,19 +151,38 @@ function frac_(hhmm){
   const p = String(hhmm).split(':');
   return (Number(p[0])*60 + Number(p[1])) / 1440;
 }
+// Periksa token ke Firebase: harus akun aktif bertanda karyawan. Hasil disimpan 5 menit agar cepat.
+function verifyKaryawan_(idToken){
+  if(!idToken || typeof idToken !== 'string' || idToken.length > 4096) return null;
+  const cache = CacheService.getScriptCache();
+  const key = 'tok_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, idToken));
+  const hit = cache.get(key);
+  if(hit) return hit;
+  const res = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + FIREBASE_API_KEY, {
+    method:'post', contentType:'application/json', payload: JSON.stringify({ idToken: idToken }), muteHttpExceptions:true
+  });
+  if(res.getResponseCode() !== 200) return null;
+  const u = (JSON.parse(res.getContentText()).users || [])[0];
+  if(!u || u.disabled) return null;
+  let claims = {};
+  try{ claims = JSON.parse(u.customAttributes || '{}'); }catch(e){}
+  if(claims.karyawan !== true || !claims.nik) return null;
+  cache.put(key, String(claims.nik), 300);
+  return String(claims.nik);
+}
+
 function out_(o){ return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
 // ===== UJI COBA (jalankan dari editor Apps Script, pilih nama fungsi di sebelah tombol "Jalankan") =====
 // tesKirim: menulis 1 baris contoh ke sheet Input. Pertama kali dijalankan akan meminta otorisasi (Izinkan).
 function tesKirim(){
-  const e = { postData:{ contents: JSON.stringify({
-    secret: SECRET, action:'upsert', id:'tes-manual-1',
+  const req = ({
+    action:'upsert', id:'tes-manual-1',
     row:{ 'Tanggal':'2026-10-08', 'Nama Personil':'Idola Kulana', 'Kegiatan':'P5M', 'Jam Mulai':'07:00', 'Jam Selesai':'07:30', 'Status':'Selesai', 'Keterangan':'TES dari Apps Script' }
-  }) } };
-  Logger.log(doPost(e).getContent());
+  });
+  Logger.log(handle_(req).getContent());
 }
 // tesHapus: menghapus baris contoh tadi.
 function tesHapus(){
-  const e = { postData:{ contents: JSON.stringify({ secret: SECRET, action:'delete', id:'tes-manual-1' }) } };
-  Logger.log(doPost(e).getContent());
+  Logger.log(handle_({ action:'delete', id:'tes-manual-1' }).getContent());
 }

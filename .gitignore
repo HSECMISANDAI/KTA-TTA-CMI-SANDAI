@@ -1,0 +1,6 @@
+# Data & kunci rahasia untuk tools/karyawan — JANGAN diunggah ke GitHub
+tools/karyawan/rahasia.key
+*.csv
+*.xlsx
+service-account*.json
+node_modules/

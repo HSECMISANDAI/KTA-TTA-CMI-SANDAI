@@ -19,34 +19,67 @@ service cloud.firestore {
       // Catatan: PT MAT akan ditambahkan sebagai baris baru di atas setelah akunnya dibuat.
     }
 
-    // ====== KTA-TTA (PICA Field Report) ======
+    // ====== KARYAWAN PT CMI (login NIK + Nama) ======
+    // Hanya akun karyawan yang dibuat admin (tools/karyawan/build-akun-karyawan.mjs) yang punya
+    // tanda "karyawan" & "nik". Tanda ini hanya bisa dipasang dari server, tidak bisa dipalsukan dari aplikasi.
+    function isKaryawan() {
+      return isSignedIn() && request.auth.token.get('karyawan', false) == true;
+    }
+    // Admin KTA-TTA & SpeedGun: akun karyawan bertanda "admin" (dipasang skrip dengan opsi --admin).
+    function isAdminKaryawan() {
+      return isKaryawan() && request.auth.token.get('admin', false) == true;
+    }
+    // Tim HSE (termasuk admin): tanda "hse" dipasang skrip dari daftar KIMPER_ACCESS_PID di index.html.
+    function isHse() {
+      return isKaryawan() && (request.auth.token.get('hse', false) == true || request.auth.token.get('admin', false) == true);
+    }
+    // "Milik saya": field nik pada data = sidik NIK (pid) akun yang login.
+    function isOwnPid(pid) {
+      return isKaryawan() && pid == request.auth.token.get('pid', '') && pid != '';
+    }
+
+    // ====== KTA-TTA (PICA Field Report) — hapus hanya admin ======
     match /pica_findings/{docId} {
-      allow read, write: if true;
+      allow read, create, update: if isKaryawan();
+      allow delete: if isAdminKaryawan();
     }
 
     // ====== CITA Blast — poster & pengumuman ======
     match /cita_blast_posts/{docId} {
-      allow read, write: if true;
+      allow read, write: if isKaryawan();
     }
 
-    // ====== SpeedGun — inspeksi kecepatan kendaraan ======
+    // ====== SpeedGun — inspeksi kecepatan kendaraan — hapus hanya admin ======
     match /speedgun_records/{docId} {
-      allow read, write: if true;
+      allow read, create, update: if isKaryawan();
+      allow delete: if isAdminKaryawan();
     }
 
     // ====== KIMPER — Berita Acara tes teori & praktek (kimper_ba) + penomoran otomatis (kimper_counter) ======
-    // Catatan: akses "hanya tim HSE" diterapkan di tampilan aplikasi (login NIK+Nama),
-    // bukan di sini. Rules ini sengaja terbuka seperti KTA-TTA & SpeedGun.
+    // Pembatasan "hanya tim HSE" masih di tampilan aplikasi; di server minimal wajib akun karyawan.
     match /kimper_ba/{docId} {
-      allow read, write: if true;
+      allow read, write: if isKaryawan();
     }
     match /kimper_counter/{docId} {
-      allow read, write: if true;
+      allow read, write: if isKaryawan();
     }
 
     // ====== Daily Activity — laporan kegiatan harian tim HSE (daily_activity) ======
     match /daily_activity/{docId} {
-      allow read, write: if true;
+      allow read, write: if isKaryawan();
+    }
+
+    // ====== Commissioning & PH — dipakai aplikasi, sebelumnya belum tercantum di file ini ======
+    match /commissioning_records/{docId} {
+      allow read, write: if isKaryawan();
+    }
+    // Pengawas Hebat: semua karyawan boleh melihat (dashboard), tetapi input/hapus hanya
+    // oleh peserta yang bersangkutan atau tim HSE. Data tidak boleh dipindah ke peserta lain.
+    match /ph_records/{docId} {
+      allow read: if isKaryawan();
+      allow create: if isHse() || isOwnPid(request.resource.data.nik);
+      allow update: if (isHse() || isOwnPid(resource.data.nik)) && request.resource.data.nik == resource.data.nik;
+      allow delete: if isHse() || isOwnPid(resource.data.nik);
     }
 
     // ====== Pengajuan Mitra Kerja — TERISOLASI PER PERUSAHAAN ======
