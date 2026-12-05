@@ -8,7 +8,7 @@
 //   3) Buat/perbarui akun Firebase Auth (butuh kunci service account dari Firebase Console):
 //        npm install firebase-admin
 //        GOOGLE_APPLICATION_CREDENTIALS=service-account.json node tools/karyawan/build-akun-karyawan.mjs karyawan.csv --apply
-//      Tambahkan --admin=NIK_ADMIN agar admin bisa menghapus data KTA-TTA & SpeedGun.
+//      Admin & tim HSE otomatis diambil dari ADMIN_PID & KIMPER_ACCESS_PID di index.html.
 //      Tambahkan --reset-password hanya bila rahasia.key hilang/diganti (semua karyawan harus login ulang).
 //
 // Password tiap karyawan diturunkan dari kunci rahasia di tools/karyawan/rahasia.key (dibuat otomatis
@@ -37,7 +37,7 @@ const args = process.argv.slice(2);
 const csvPath = args.find(a => !a.startsWith('--'));
 const APPLY = args.includes('--apply');
 const RESET_PW = args.includes('--reset-password'); // pakai bila rahasia.key hilang/diganti
-// --admin=NIK1,NIK2 : karyawan yang boleh menghapus data KTA-TTA & SpeedGun (tanda "admin" di akun)
+// --admin=NIK1,NIK2 : admin TAMBAHAN selain ADMIN_PID di index.html (boleh hapus data KTA-TTA & SpeedGun)
 const ADMIN_NIKS = new Set(((args.find(a => a.startsWith('--admin=')) || '').slice(8)).split(',').map(normalizeNik).filter(Boolean));
 if(!csvPath){ console.error('Pemakaian: node build-akun-karyawan.mjs karyawan.csv [--apply]'); process.exit(1); }
 
@@ -99,10 +99,26 @@ async function vaultEntry(e){
   const ct = await subtle.encrypt({ name:'AES-GCM', iv }, key, enc.encode(JSON.stringify({ nik:e.nik, nama:e.nama, pw:passwordFor(e.nik) })));
   return [hex(bits.slice(0,16)), b64(iv) + '.' + b64(new Uint8Array(ct))];
 }
+// Sidik NIK (pid) — sama persis dengan phPidOf di index.html. Disimpan di akun supaya aturan database
+// bisa memeriksa "data ini milik saya" (Pengawas Hebat) tanpa NIK polos.
+async function pidOf(nik){
+  const km = await subtle.importKey('raw', enc.encode(normalizeNik(nik)), 'PBKDF2', false, ['deriveBits']);
+  return hex(new Uint8Array(await subtle.deriveBits({ name:'PBKDF2', salt:enc.encode('cmi-ph-pid-v1'), iterations:100000, hash:'SHA-256' }, km, 64)));
+}
+for(const e of employees) e.pid = await pidOf(e.nik);
+
 const vault = {};
 for(const e of employees){ const [id, val] = await vaultEntry(e); vault[id] = val; }
 
 let html = readFileSync(INDEX_HTML, 'utf8');
+// Admin & tim HSE diambil dari index.html (ADMIN_PID & KIMPER_ACCESS_PID), jadi cukup dirawat di satu tempat.
+const adminPid = (html.match(/const ADMIN_PID = '([0-9a-f]+)'/) || [])[1];
+const hseBlock = (html.match(/const KIMPER_ACCESS_PID = \[([\s\S]*?)\];/) || [])[1] || '';
+const HSE_PIDS = new Set([...hseBlock.matchAll(/'([0-9a-f]+)'/g)].map(m => m[1]));
+if(!adminPid || !HSE_PIDS.size){ console.error('ADMIN_PID / KIMPER_ACCESS_PID tidak ditemukan di index.html.'); process.exit(1); }
+const isAdmin = e => e.pid === adminPid || ADMIN_NIKS.has(e.nik);
+const isHse = e => isAdmin(e) || HSE_PIDS.has(e.pid);
+console.log(`Tanda khusus: ${employees.filter(isAdmin).length} admin, ${employees.filter(isHse).length} tim HSE.`);
 const re = /^const EMP_VAULT = \{.*\};$/m;
 if(!re.test(html)){ console.error('Baris "const EMP_VAULT = {...};" tidak ditemukan di index.html.'); process.exit(1); }
 html = html.replace(re, () => 'const EMP_VAULT = ' + JSON.stringify(vault) + ';');
@@ -126,7 +142,10 @@ for(const e of employees){
   try{ user = await fa.getUserByEmail(email); }catch(err){ if(err.code !== 'auth/user-not-found') throw err; }
   if(user){ await fa.updateUser(user.uid, RESET_PW ? props : { displayName: e.nama, disabled: false }); updated++; }
   else{ user = await fa.createUser(props); created++; }
-  await fa.setCustomUserClaims(user.uid, ADMIN_NIKS.has(e.nik) ? { karyawan: true, nik: e.nik, admin: true } : { karyawan: true, nik: e.nik });
+  const claims = { karyawan: true, nik: e.nik, pid: e.pid };
+  if(isHse(e)) claims.hse = true;
+  if(isAdmin(e)) claims.admin = true;
+  await fa.setCustomUserClaims(user.uid, claims);
 }
 // Nonaktifkan akun karyawan yang sudah tidak ada di daftar (mis. resign)
 let token;
@@ -140,5 +159,4 @@ do{
   }
   token = page.pageToken;
 }while(token);
-console.log(`Akun Firebase: ${created} dibuat, ${updated} diperbarui, ${disabled} dinonaktifkan. Admin: ${[...ADMIN_NIKS].filter(n => seen.has(n)).length} akun.`);
-if(!ADMIN_NIKS.size) console.warn('PERINGATAN: tidak ada --admin=NIK, jadi tidak ada yang bisa menghapus data KTA-TTA & SpeedGun.');
+console.log(`Akun Firebase: ${created} dibuat, ${updated} diperbarui, ${disabled} dinonaktifkan.`);

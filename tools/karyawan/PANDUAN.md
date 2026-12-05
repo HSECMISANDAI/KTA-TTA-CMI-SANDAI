@@ -4,7 +4,8 @@
 
 - **Sebelumnya:** login NIK + Nama hanya dicek di browser. Database Firebase terbuka (`if true`), jadi siapa pun di internet bisa membaca, mengubah, atau menghapus data tanpa login.
 - **Sesudahnya:** setiap karyawan punya akun Firebase sendiri. Login tetap memakai NIK + Nama seperti biasa. Setelah NIK + Nama cocok, aplikasi otomatis masuk ke akun Firebase karyawan tersebut. Database hanya bisa dibuka oleh akun karyawan.
-- **Penghapusan data KTA-TTA dan SpeedGun** sekarang juga dikunci di server: hanya akun yang diberi tanda admin (opsi `--admin=NIK` di skrip) yang bisa menghapus.
+- **Penghapusan data KTA-TTA dan SpeedGun** sekarang juga dikunci di server: hanya akun admin yang bisa menghapus.
+- **Pengawas Hebat** dikunci di server: data seorang peserta hanya bisa diisi, diubah, atau dihapus oleh peserta itu sendiri atau tim HSE. Karyawan lain hanya bisa melihat dashboard.
 - **Daftar NIK dan nama tim HSE/admin** tidak lagi tertulis polos di kode publik. Yang tersimpan hanya sidik NIK yang tidak bisa dipakai untuk login.
 - **Kiriman ke Google Sheet (Daily Activity)** tidak lagi memakai kata sandi yang tertulis di aplikasi. Apps Script memeriksa token login akun karyawan ke server Firebase.
 - **Celah penyisipan kode (XSS)** lewat foto, lampiran, dan isian data sudah ditutup.
@@ -52,16 +53,16 @@ npm install firebase-admin
 Lalu jalankan:
 
 ```
-GOOGLE_APPLICATION_CREDENTIALS=service-account.json node tools/karyawan/build-akun-karyawan.mjs karyawan.csv --apply --admin=NIK_ADMIN
+GOOGLE_APPLICATION_CREDENTIALS=service-account.json node tools/karyawan/build-akun-karyawan.mjs karyawan.csv --apply
 ```
 
-Ganti `NIK_ADMIN` dengan NIK admin KTA-TTA & SpeedGun. Kalau lebih dari satu, pisahkan dengan koma.
+Admin dan tim HSE dikenali otomatis dari daftar di `index.html` (`ADMIN_PID` dan `KIMPER_ACCESS_PID`). Untuk menambah admin lain, tambahkan `--admin=NIK` di akhir perintah.
 
 Di Windows (PowerShell), jalankan dua baris ini berurutan:
 
 ```
 $env:GOOGLE_APPLICATION_CREDENTIALS="service-account.json"
-node tools/karyawan/build-akun-karyawan.mjs karyawan.csv --apply --admin=NIK_ADMIN
+node tools/karyawan/build-akun-karyawan.mjs karyawan.csv --apply
 ```
 
 Skrip ini melakukan tiga hal:

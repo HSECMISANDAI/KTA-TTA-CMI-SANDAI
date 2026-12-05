@@ -23,11 +23,19 @@ service cloud.firestore {
     // Hanya akun karyawan yang dibuat admin (tools/karyawan/build-akun-karyawan.mjs) yang punya
     // tanda "karyawan" & "nik". Tanda ini hanya bisa dipasang dari server, tidak bisa dipalsukan dari aplikasi.
     function isKaryawan() {
-      return isSignedIn() && request.auth.token.karyawan == true;
+      return isSignedIn() && request.auth.token.get('karyawan', false) == true;
     }
     // Admin KTA-TTA & SpeedGun: akun karyawan bertanda "admin" (dipasang skrip dengan opsi --admin).
     function isAdminKaryawan() {
-      return isKaryawan() && request.auth.token.admin == true;
+      return isKaryawan() && request.auth.token.get('admin', false) == true;
+    }
+    // Tim HSE (termasuk admin): tanda "hse" dipasang skrip dari daftar KIMPER_ACCESS_PID di index.html.
+    function isHse() {
+      return isKaryawan() && (request.auth.token.get('hse', false) == true || request.auth.token.get('admin', false) == true);
+    }
+    // "Milik saya": field nik pada data = sidik NIK (pid) akun yang login.
+    function isOwnPid(pid) {
+      return isKaryawan() && pid == request.auth.token.get('pid', '') && pid != '';
     }
 
     // ====== KTA-TTA (PICA Field Report) — hapus hanya admin ======
@@ -65,8 +73,13 @@ service cloud.firestore {
     match /commissioning_records/{docId} {
       allow read, write: if isKaryawan();
     }
+    // Pengawas Hebat: semua karyawan boleh melihat (dashboard), tetapi input/hapus hanya
+    // oleh peserta yang bersangkutan atau tim HSE. Data tidak boleh dipindah ke peserta lain.
     match /ph_records/{docId} {
-      allow read, write: if isKaryawan();
+      allow read: if isKaryawan();
+      allow create: if isHse() || isOwnPid(request.resource.data.nik);
+      allow update: if (isHse() || isOwnPid(resource.data.nik)) && request.resource.data.nik == resource.data.nik;
+      allow delete: if isHse() || isOwnPid(resource.data.nik);
     }
 
     // ====== Pengajuan Mitra Kerja — TERISOLASI PER PERUSAHAAN ======
