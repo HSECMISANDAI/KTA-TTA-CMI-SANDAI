@@ -130,9 +130,10 @@ if(!APPLY){
   console.log('Akun Firebase belum dibuat. Jalankan lagi dengan --apply (lihat petunjuk di atas file ini).');
   process.exit(0);
 }
-const admin = (await import('firebase-admin')).default;
-admin.initializeApp({ credential: admin.credential.applicationDefault() });
-const fa = admin.auth();
+const { initializeApp, applicationDefault } = await import('firebase-admin/app');
+const { getAuth } = await import('firebase-admin/auth');
+initializeApp({ credential: applicationDefault() });
+const fa = getAuth();
 
 let created = 0, updated = 0, disabled = 0;
 for(const e of employees){
