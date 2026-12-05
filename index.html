@@ -5136,6 +5136,27 @@ const PH_TOOLS = {
     ['uraian','Uraian / Hasil Pembahasan','textarea'],['komitmen','Komitmen & Tindak Lanjut','textarea']]}
 };
 const PH_KEYS = Object.keys(PH_TOOLS);
+// Foto Pengawas Hebat disimpan terpisah (koleksi ph_photos, ID = ID data) supaya daftar data tetap ringan;
+// foto baru diunduh saat riwayat dibuka.
+const PH_PHOTO_COLLECTION = 'ph_photos';
+let phFoto = null;
+function phSetFoto(url){
+  phFoto = url || null;
+  const w = $('phFotoWrap'), im = $('phFotoImg'); if(!w || !im) return;
+  if(phFoto){ im.src = phFoto; w.style.display = 'inline-block'; } else { im.removeAttribute('src'); w.style.display = 'none'; const f=$('phf_foto'); if(f) f.value=''; }
+}
+function phLoadPhotos(el){
+  el.querySelectorAll('.phFoto[data-id]').forEach(async box=>{
+    try{
+      const d = await db.collection(PH_PHOTO_COLLECTION).doc(box.dataset.id).get();
+      const url = d.exists ? safeUrl((d.data()||{}).foto) : '';
+      if(!url){ box.textContent = 'Foto tidak tersedia.'; return; }
+      const im = document.createElement('img'); im.className = 'ticket-photo'; im.alt = 'Foto'; im.src = url;
+      im.style.cursor = 'zoom-in'; im.onclick = ()=>{ const w = window.open(); if(w){ w.document.write('<img src="'+escAttr(url)+'" style="max-width:100%">'); } };
+      box.textContent = ''; box.appendChild(im);
+    }catch(e){ console.warn(e); box.textContent = 'Gagal memuat foto.'; }
+  });
+}
 let phRecs = [], phSubscribed = false, phSt = {screen:'batches'};
 function phEsc(s){ return String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function phMe(){ if(!phMyPid) return null; return PH_PESERTA.find(p=>p.nik===phMyPid) || null; }
@@ -5200,17 +5221,28 @@ function phRender(){
         if(f[2]==='textarea') return `<label>${f[1]}</label><textarea id="${id}"></textarea>`;
         if(f[2]==='select') return `<label>${f[1]}</label><select id="${id}"><option value="">— Pilih —</option>${f[3].map(o=>`<option>${o}</option>`).join('')}</select>`;
         return `<label>${f[1]}</label><input type="${f[2]}" id="${id}"${f[2]==='number'?' min="0" inputmode="numeric"':''}>`;
-      }).join('') + `<button class="submit-btn" id="phSave" style="margin-top:14px;background:${t.color};">Simpan</button>`;
+      }).join('') + `<label>Foto (opsional)</label><input type="file" id="phf_foto" accept="image/*">
+        <div class="photo-preview-wrap" id="phFotoWrap" style="display:none;"><img id="phFotoImg" alt="Preview foto"><button type="button" id="phFotoDel">Hapus Foto</button></div>
+        <button class="submit-btn" id="phSave" style="margin-top:14px;background:${t.color};">Simpan</button>`;
       el.innerHTML = h;
       const d=$('phf_tanggal'); if(d) d.value = cmLocalDate(new Date());
+      phSetFoto(null);
+      $('phf_foto').onchange = async (e)=>{
+        const file = e.target.files[0]; if(!file) return;
+        showToast('Memproses foto...');
+        try{ phSetFoto(await compressImage(file, 1000, 0.6, 400)); }catch(err){ console.error(err); showToast('Gagal memproses foto.'); phSetFoto(null); }
+      };
+      $('phFotoDel').onclick = ()=>phSetFoto(null);
       $('phSave').onclick = phSave;
     } else {
       const rows = phRecs.filter(r=>normalizeNik(r.nik)===normalizeNik(p.nik) && r.tool===s.tool);
       h += rows.length ? rows.map(r=>`<div class="blast-post" style="padding:12px;margin-bottom:10px;"><div class="blast-post-meta" style="margin-bottom:6px;"><b>${phEsc(r.tanggal)}</b></div>`+
         t.fields.filter(f=>f[0]!=='tanggal' && r[f[0]]).map(f=>`<div style="font-size:12.5px;margin-bottom:3px;"><span style="color:var(--ink-soft);">${f[1]}:</span> ${phEsc(r[f[0]])}</div>`).join('')+
+        (r.hasFoto && SAFE_DOC_ID.test(r.id) ? `<div class="phFoto" data-id="${phEsc(r.id)}" style="font-size:12px;color:var(--ink-soft);margin-top:6px;">Memuat foto…</div>` : '')+
         (isAdminUser()?`<button class="logout-link phDel" data-id="${phEsc(r.id)}" style="color:var(--extreme);margin-top:6px;">Hapus</button>`:'')+`</div>`).join('') : '<div class="shared-note">Belum ada data.</div>';
       el.innerHTML = h;
-      el.querySelectorAll('.phDel').forEach(b=>b.onclick=async()=>{ if(!confirm('Hapus data ini?')) return; try{ await db.collection(PH_COLLECTION).doc(b.dataset.id).delete(); showToast('Dihapus.'); }catch(e){ showToast('Gagal menghapus.'); } });
+      phLoadPhotos(el);
+      el.querySelectorAll('.phDel').forEach(b=>b.onclick=async()=>{ if(!confirm('Hapus data ini?')) return; try{ await db.collection(PH_COLLECTION).doc(b.dataset.id).delete(); db.collection(PH_PHOTO_COLLECTION).doc(b.dataset.id).delete().catch(()=>{}); showToast('Dihapus.'); }catch(e){ showToast('Gagal menghapus.'); } });
     }
     $('phBack').onclick = phBack;
     $('phTabForm').onclick = ()=>phOpen('form',{batch:s.batch,nik:s.nik,tool:s.tool});
@@ -5241,8 +5273,18 @@ async function phSave(){
   if(!rec.tanggal){ showToast('Tanggal wajib diisi.'); return; }
   const first = t.fields.find(f=>f[0]!=='tanggal');
   if(!rec[first[0]]){ showToast(first[1]+' wajib diisi.'); return; }
+  const foto = phFoto;
+  rec.hasFoto = !!foto;
   $('phSave').disabled = true;
-  try{ await db.collection(PH_COLLECTION).add(rec); showToast('Tersimpan.'); phOpen('list',{batch:s.batch,nik:s.nik,tool:s.tool}); }
+  try{
+    const ref = db.collection(PH_COLLECTION).doc();
+    const batch = db.batch();
+    batch.set(ref, rec);
+    if(foto) batch.set(db.collection(PH_PHOTO_COLLECTION).doc(ref.id), { nik: p.nik, foto, createdAtMs: rec.createdAtMs });
+    await batch.commit();
+    phSetFoto(null);
+    showToast('Tersimpan.'); phOpen('list',{batch:s.batch,nik:s.nik,tool:s.tool});
+  }
   catch(e){ console.error(e); showToast('Gagal menyimpan. Cek koneksi / aturan Firestore.'); $('phSave').disabled = false; }
 }
 async function phExport(fb){
@@ -5257,8 +5299,8 @@ async function phExport(fb){
     hdr(ws);
     PH_KEYS.forEach(k=>{
       const t=PH_TOOLS[k], w=wb.addWorksheet(t.title.replace('&','dan').slice(0,28));
-      w.columns = [{header:'Batch',width:7},{header:'Nama Peserta',width:28},{header:'Departemen',width:18},...t.fields.map(f=>({header:f[1],width:f[2]==='textarea'?44:20}))];
-      phRecs.filter(r=>r.tool===k && (!fb||r.batch===fb)).slice().sort((a,b)=>String(a.tanggal).localeCompare(String(b.tanggal))).forEach(r=>w.addRow([PH_ROMAN[r.batch],r.nama,r.dept,...t.fields.map(f=>r[f[0]]||'')]));
+      w.columns = [{header:'Batch',width:7},{header:'Nama Peserta',width:28},{header:'Departemen',width:18},...t.fields.map(f=>({header:f[1],width:f[2]==='textarea'?44:20})),{header:'Foto',width:8}];
+      phRecs.filter(r=>r.tool===k && (!fb||r.batch===fb)).slice().sort((a,b)=>String(a.tanggal).localeCompare(String(b.tanggal))).forEach(r=>w.addRow([PH_ROMAN[r.batch],r.nama,r.dept,...t.fields.map(f=>r[f[0]]||''),r.hasFoto?'Ada':'']));
       hdr(w);
     });
     const buf = await wb.xlsx.writeBuffer();

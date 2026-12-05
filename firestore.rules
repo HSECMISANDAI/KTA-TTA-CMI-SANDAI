@@ -82,6 +82,15 @@ service cloud.firestore {
       allow delete: if isHse() || isOwnPid(resource.data.nik);
     }
 
+    // Foto Pengawas Hebat (ID sama dengan data di ph_records) — aturan pemilik sama seperti ph_records.
+    match /ph_photos/{docId} {
+      allow read: if isKaryawan();
+      allow create: if (isHse() || isOwnPid(request.resource.data.nik))
+                    && request.resource.data.foto is string && request.resource.data.foto.size() < 900000;
+      allow update: if false;
+      allow delete: if isHse() || isOwnPid(resource.data.nik);
+    }
+
     // ====== Pengajuan Mitra Kerja — TERISOLASI PER PERUSAHAAN ======
     // Setiap mitra kerja HANYA bisa baca & buat pengajuan atas nama perusahaannya sendiri.
     // Hanya akun Approver HSE yang bisa lihat semua & mengubah status (setuju/tolak).
