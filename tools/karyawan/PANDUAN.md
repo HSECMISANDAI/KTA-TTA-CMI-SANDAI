@@ -7,7 +7,7 @@
 - **Penghapusan data KTA-TTA dan SpeedGun** sekarang juga dikunci di server: hanya akun admin yang bisa menghapus.
 - **Pengawas Hebat** dikunci di server: data seorang peserta hanya bisa diisi, diubah, atau dihapus oleh peserta itu sendiri atau tim HSE. Karyawan lain hanya bisa melihat dashboard.
 - **Daftar NIK dan nama tim HSE/admin** tidak lagi tertulis polos di kode publik. Yang tersimpan hanya sidik NIK yang tidak bisa dipakai untuk login.
-- **Kiriman ke Google Sheet (Daily Activity)** tidak lagi memakai kata sandi yang tertulis di aplikasi. Apps Script memeriksa token login akun karyawan ke server Firebase.
+- **Kiriman ke Google Sheet (Daily Activity)** tetap berjalan seperti sebelumnya. Aplikasi juga mengirim token login, sehingga Apps Script bisa diamankan nanti (langkah 4, opsional).
 - **Celah penyisipan kode (XSS)** lewat foto, lampiran, dan isian data sudah ditutup.
 - **Mitra Kerja** tetap login dengan email + password seperti sekarang. Mitra perlu login ulang sekali setelah pembaruan ini.
 - **Karyawan yang resign** cukup dihapus dari CSV, lalu skrip dijalankan lagi. Akunnya otomatis dinonaktifkan.
@@ -71,14 +71,11 @@ Skrip ini melakukan tiga hal:
 - memperbarui daftar karyawan terenkripsi di `index.html`;
 - membuat atau memperbarui akun Firebase untuk setiap karyawan.
 
-### 4. Perbarui Apps Script Daily Activity
+### 4. (Opsional) Perbarui Apps Script Daily Activity
 
-Lakukan sebelum langkah 5, karena aplikasi versi baru tidak lagi mengirim kata sandi lama.
+Tidak wajib. Aplikasi tetap mengirim kata sandi lama, jadi Apps Script yang sekarang terus berjalan seperti biasa.
 
-1. Buka Google Sheet Daily Monitoring HSE → **Extensions → Apps Script**.
-2. Ganti seluruh isinya dengan isi file `Apps_Script_Daily_Activity.gs` yang baru, lalu simpan.
-3. Klik **Deploy → Manage deployments**, pilih deployment yang ada, klik ikon pensil, pilih **Version: New version**, lalu **Deploy**. Dengan cara ini alamat Web App tidak berubah.
-4. Buka alamat Web App di browser. Harus tampil `CITA Daily Activity sync aktif · v8`.
+Kalau suatu saat ingin lebih aman (Apps Script hanya menerima kiriman dari karyawan yang login), tempel isi `Apps_Script_Daily_Activity.gs` yang baru ke editor Apps Script. **Pertahankan nilai `SPREADSHEET_ID` yang lama**, lalu **Deploy → Manage deployments → ✏️ → New version → Deploy**.
 
 ### 5. Unggah ke GitHub
 
@@ -98,7 +95,7 @@ Tunggu 1–2 menit sampai https://hsecmisandai.github.io/KTA-TTA-CMI-SANDAI/ dip
 
 ### 6. Uji coba
 
-Login dengan 2–3 NIK karyawan, lalu pastikan data tampil dan bisa disimpan. Coba juga simpan satu Daily Activity dan pastikan masuk ke Google Sheet.
+Login dengan 2–3 NIK karyawan, lalu pastikan data tampil dan bisa disimpan. Coba juga simpan satu Daily Activity dan pastikan tetap masuk ke Google Sheet.
 
 HP yang sudah memasang aplikasi mungkin masih menampilkan versi lama sekali. Tutup lalu buka lagi aplikasinya untuk memuat versi baru.
 
