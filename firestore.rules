@@ -25,9 +25,9 @@ service cloud.firestore {
     function isKaryawan() {
       return isSignedIn() && request.auth.token.karyawan == true;
     }
-    // Admin tunggal untuk KTA-TTA & SpeedGun (sama dengan ADMIN_NIK di index.html).
+    // Admin KTA-TTA & SpeedGun: akun karyawan bertanda "admin" (dipasang skrip dengan opsi --admin).
     function isAdminKaryawan() {
-      return isKaryawan() && request.auth.token.nik == 'CMI260100406';
+      return isKaryawan() && request.auth.token.admin == true;
     }
 
     // ====== KTA-TTA (PICA Field Report) — hapus hanya admin ======

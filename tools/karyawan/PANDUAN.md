@@ -4,7 +4,10 @@
 
 - **Sebelumnya:** login NIK + Nama hanya dicek di browser. Database Firebase terbuka (`if true`), jadi siapa pun di internet bisa membaca, mengubah, atau menghapus data tanpa login.
 - **Sesudahnya:** setiap karyawan punya akun Firebase sendiri. Login tetap memakai NIK + Nama seperti biasa. Setelah NIK + Nama cocok, aplikasi otomatis masuk ke akun Firebase karyawan tersebut. Database hanya bisa dibuka oleh akun karyawan.
-- **Penghapusan data KTA-TTA dan SpeedGun** sekarang juga dikunci di server: hanya admin (NIK `CMI260100406`) yang bisa menghapus.
+- **Penghapusan data KTA-TTA dan SpeedGun** sekarang juga dikunci di server: hanya akun yang diberi tanda admin (opsi `--admin=NIK` di skrip) yang bisa menghapus.
+- **Daftar NIK dan nama tim HSE/admin** tidak lagi tertulis polos di kode publik. Yang tersimpan hanya sidik NIK yang tidak bisa dipakai untuk login.
+- **Kiriman ke Google Sheet (Daily Activity)** tidak lagi memakai kata sandi yang tertulis di aplikasi. Apps Script memeriksa token login akun karyawan ke server Firebase.
+- **Celah penyisipan kode (XSS)** lewat foto, lampiran, dan isian data sudah ditutup.
 - **Mitra Kerja** tetap login dengan email + password seperti sekarang. Mitra perlu login ulang sekali setelah pembaruan ini.
 - **Karyawan yang resign** cukup dihapus dari CSV, lalu skrip dijalankan lagi. Akunnya otomatis dinonaktifkan.
 
@@ -49,14 +52,16 @@ npm install firebase-admin
 Lalu jalankan:
 
 ```
-GOOGLE_APPLICATION_CREDENTIALS=service-account.json node tools/karyawan/build-akun-karyawan.mjs karyawan.csv --apply
+GOOGLE_APPLICATION_CREDENTIALS=service-account.json node tools/karyawan/build-akun-karyawan.mjs karyawan.csv --apply --admin=NIK_ADMIN
 ```
+
+Ganti `NIK_ADMIN` dengan NIK admin KTA-TTA & SpeedGun. Kalau lebih dari satu, pisahkan dengan koma.
 
 Di Windows (PowerShell), jalankan dua baris ini berurutan:
 
 ```
 $env:GOOGLE_APPLICATION_CREDENTIALS="service-account.json"
-node tools/karyawan/build-akun-karyawan.mjs karyawan.csv --apply
+node tools/karyawan/build-akun-karyawan.mjs karyawan.csv --apply --admin=NIK_ADMIN
 ```
 
 Skrip ini melakukan tiga hal:
@@ -65,11 +70,22 @@ Skrip ini melakukan tiga hal:
 - memperbarui daftar karyawan terenkripsi di `index.html`;
 - membuat atau memperbarui akun Firebase untuk setiap karyawan.
 
-### 4. Unggah ke GitHub
+### 4. Perbarui Apps Script Daily Activity
+
+Lakukan sebelum langkah 5, karena aplikasi versi baru tidak lagi mengirim kata sandi lama.
+
+1. Buka Google Sheet Daily Monitoring HSE → **Extensions → Apps Script**.
+2. Ganti seluruh isinya dengan isi file `Apps_Script_Daily_Activity.gs` yang baru, lalu simpan.
+3. Klik **Deploy → Manage deployments**, pilih deployment yang ada, klik ikon pensil, pilih **Version: New version**, lalu **Deploy**. Dengan cara ini alamat Web App tidak berubah.
+4. Buka alamat Web App di browser. Harus tampil `CITA Daily Activity sync aktif · v8`.
+
+### 5. Unggah ke GitHub
 
 Unggah file-file berikut:
 
 - `index.html` (hasil langkah 3)
+- `sw.js`
+- `Apps_Script_Daily_Activity.gs`
 - `firestore.rules`
 - `.gitignore`
 - `tools/karyawan/build-akun-karyawan.mjs`
@@ -79,11 +95,13 @@ Unggah file-file berikut:
 
 Tunggu 1–2 menit sampai https://hsecmisandai.github.io/KTA-TTA-CMI-SANDAI/ diperbarui.
 
-### 5. Uji coba
+### 6. Uji coba
 
-Login dengan 2–3 NIK karyawan, lalu pastikan data tampil dan bisa disimpan.
+Login dengan 2–3 NIK karyawan, lalu pastikan data tampil dan bisa disimpan. Coba juga simpan satu Daily Activity dan pastikan masuk ke Google Sheet.
 
-### 6. Pasang aturan database (langkah yang benar-benar mengunci)
+HP yang sudah memasang aplikasi mungkin masih menampilkan versi lama sekali. Tutup lalu buka lagi aplikasinya untuk memuat versi baru.
+
+### 7. Pasang aturan database (langkah yang benar-benar mengunci)
 
 1. Buka **Firestore Database → Rules** di Firebase Console.
 2. Bandingkan dulu aturan yang sedang aktif dengan `firestore.rules` lama. Kalau ada koleksi yang ada di console tapi tidak ada di file, beri tahu developer sebelum lanjut.

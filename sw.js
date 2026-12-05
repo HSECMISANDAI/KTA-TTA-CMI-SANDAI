@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cita-mobile-v41';
+const CACHE_NAME = 'cita-mobile-v42';
 
 // File inti aplikasi (app shell) — wajib ada supaya halaman bisa dibuka tanpa internet
 const APP_SHELL = [
@@ -33,6 +33,9 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
+  // Hanya file aplikasi sendiri yang disimpan di cache. Permintaan ke Firebase/Google/CDN
+  // (data, login, token) tidak boleh disimpan atau dijawab dari cache.
+  if (new URL(req.url).origin !== self.location.origin) return;
 
   event.respondWith(
     caches.match(req).then((cached) => {

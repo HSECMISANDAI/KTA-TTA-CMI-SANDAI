@@ -8,6 +8,7 @@
 //   3) Buat/perbarui akun Firebase Auth (butuh kunci service account dari Firebase Console):
 //        npm install firebase-admin
 //        GOOGLE_APPLICATION_CREDENTIALS=service-account.json node tools/karyawan/build-akun-karyawan.mjs karyawan.csv --apply
+//      Tambahkan --admin=NIK_ADMIN agar admin bisa menghapus data KTA-TTA & SpeedGun.
 //      Tambahkan --reset-password hanya bila rahasia.key hilang/diganti (semua karyawan harus login ulang).
 //
 // Password tiap karyawan diturunkan dari kunci rahasia di tools/karyawan/rahasia.key (dibuat otomatis
@@ -36,6 +37,8 @@ const args = process.argv.slice(2);
 const csvPath = args.find(a => !a.startsWith('--'));
 const APPLY = args.includes('--apply');
 const RESET_PW = args.includes('--reset-password'); // pakai bila rahasia.key hilang/diganti
+// --admin=NIK1,NIK2 : karyawan yang boleh menghapus data KTA-TTA & SpeedGun (tanda "admin" di akun)
+const ADMIN_NIKS = new Set(((args.find(a => a.startsWith('--admin=')) || '').slice(8)).split(',').map(normalizeNik).filter(Boolean));
 if(!csvPath){ console.error('Pemakaian: node build-akun-karyawan.mjs karyawan.csv [--apply]'); process.exit(1); }
 
 // ---------- baca CSV ----------
@@ -123,7 +126,7 @@ for(const e of employees){
   try{ user = await fa.getUserByEmail(email); }catch(err){ if(err.code !== 'auth/user-not-found') throw err; }
   if(user){ await fa.updateUser(user.uid, RESET_PW ? props : { displayName: e.nama, disabled: false }); updated++; }
   else{ user = await fa.createUser(props); created++; }
-  await fa.setCustomUserClaims(user.uid, { karyawan: true, nik: e.nik });
+  await fa.setCustomUserClaims(user.uid, ADMIN_NIKS.has(e.nik) ? { karyawan: true, nik: e.nik, admin: true } : { karyawan: true, nik: e.nik });
 }
 // Nonaktifkan akun karyawan yang sudah tidak ada di daftar (mis. resign)
 let token;
@@ -137,4 +140,5 @@ do{
   }
   token = page.pageToken;
 }while(token);
-console.log(`Akun Firebase: ${created} dibuat, ${updated} diperbarui, ${disabled} dinonaktifkan.`);
+console.log(`Akun Firebase: ${created} dibuat, ${updated} diperbarui, ${disabled} dinonaktifkan. Admin: ${[...ADMIN_NIKS].filter(n => seen.has(n)).length} akun.`);
+if(!ADMIN_NIKS.size) console.warn('PERINGATAN: tidak ada --admin=NIK, jadi tidak ada yang bisa menghapus data KTA-TTA & SpeedGun.');
