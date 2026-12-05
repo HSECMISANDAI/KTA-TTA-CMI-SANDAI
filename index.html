@@ -1346,10 +1346,12 @@ const firebaseConfig = {
   appId: "1:382761472236:web:7bffb4c53bc030ecc095c9"
 };
 firebase.initializeApp(firebaseConfig);
+// Aplikasi Firebase kedua, khusus login Mitra Kerja / Approver, supaya sesi mitra tidak menimpa sesi karyawan.
+const mitraApp = firebase.initializeApp(firebaseConfig, 'mitra');
 // App Check (reCAPTCHA v3): memastikan database hanya bisa diakses dari aplikasi ini, bukan dari skrip luar.
 // Isi APPCHECK_SITE_KEY setelah dibuat di Firebase Console > App Check (kosong = nonaktif).
 const APPCHECK_SITE_KEY = '';
-if(APPCHECK_SITE_KEY && firebase.appCheck){ try{ firebase.appCheck().activate(APPCHECK_SITE_KEY, true); }catch(e){ console.warn('App Check gagal diaktifkan:', e); } }
+if(APPCHECK_SITE_KEY && firebase.appCheck){ try{ firebase.appCheck().activate(APPCHECK_SITE_KEY, true); mitraApp.appCheck().activate(APPCHECK_SITE_KEY, true); }catch(e){ console.warn('App Check gagal diaktifkan:', e); } }
 const db = firebase.firestore();
 db.enablePersistence({ synchronizeTabs: true }).catch((err)=>{
   if(err.code === 'failed-precondition'){
@@ -1360,8 +1362,37 @@ db.enablePersistence({ synchronizeTabs: true }).catch((err)=>{
 });
 const COLLECTION = "pica_findings";
 
-// ====== FIREBASE AUTH & STORAGE (khusus modul Pengajuan Mitra Kerja) ======
-const auth = firebase.auth();
+// ====== FIREBASE AUTH KARYAWAN ======
+// Setiap karyawan punya akun Firebase Auth (dibuat admin dengan tools/karyawan/build-akun-karyawan.mjs).
+// Password-nya tersimpan di dalam entri EMP_VAULT yang terenkripsi, jadi hanya terbuka bila NIK & Nama benar.
+// Aturan database (firestore.rules) hanya mengizinkan akun yang bertanda karyawan.
+const empAuth = firebase.auth();
+const EMP_EMAIL_DOMAIN = 'karyawan.kta-tta-cmi-sandai.web.app';
+function empEmail(nik){ return normalizeNik(nik).toLowerCase() + '@' + EMP_EMAIL_DOMAIN; }
+function isEmpFirebaseUser(u){ return !!u && (u.email || '').endsWith('@' + EMP_EMAIL_DOMAIN); }
+// Listener database baru dipasang setelah akun karyawan aktif (kalau tidak, ditolak server).
+let empReady = false;
+const empReadyQueue = [];
+function whenEmpReady(fn){ if(empReady) fn(); else empReadyQueue.push(fn); }
+empAuth.onAuthStateChanged((user)=>{
+  if(user && !isEmpFirebaseUser(user)){ empAuth.signOut(); return; } // sisa sesi lama yang bukan akun karyawan
+  if(user){
+    const s = checkAlreadyLoggedIn();
+    if(s && empEmail(s.nik) !== user.email){ localStorage.removeItem('kta_auth'); location.reload(); return; }
+    if(!empReady){
+      empReady = true;
+      empReadyQueue.splice(0).forEach(fn=>{ try{ fn(); }catch(e){ console.error(e); } });
+    }
+  } else if(checkAlreadyLoggedIn()){
+    // Sesi dari versi lama (belum ada akun Firebase karyawan) atau akun dinonaktifkan: wajib login ulang.
+    localStorage.removeItem('kta_auth');
+    location.reload();
+  }
+});
+
+// ====== FIREBASE AUTH (khusus modul Pengajuan Mitra Kerja) ======
+const auth = mitraApp.auth();
+const mitraDb = mitraApp.firestore();
 const MITRA_COLLECTION = 'mitra_submissions';
 const APPROVER_UID = 'wHC0uQN5J8fKzPnbloft4MWr8om2';
 const MITRA_COMPANY_MAP = {
@@ -1727,9 +1758,9 @@ async function attemptLogin(){
   loginBusy = true; $('loginBtn').disabled = true;
   let user = null;
   try{ user = await empUnlock(nik, namaNorm); }catch(e){ console.error(e); }
-  loginBusy = false; $('loginBtn').disabled = false;
 
   if(!user){
+    loginBusy = false; $('loginBtn').disabled = false;
     lock.n = (lock.n || 0) + 1;
     if(lock.n >= 5){ lock = { n:0, until: Date.now() + 60000 }; }
     try{ localStorage.setItem('kta_lock', JSON.stringify(lock)); }catch(e){}
@@ -1737,8 +1768,32 @@ async function attemptLogin(){
     return;
   }
   try{ localStorage.removeItem('kta_lock'); }catch(e){}
+
+  // Masuk ke akun Firebase karyawan. Kalau akun yang sama masih aktif di perangkat ini
+  // (mis. login ulang setelah 3 menit), tidak perlu internet.
+  let switchedUser = false;
+  try{
+    if(!user.pw) throw { code: 'emp/no-password' };
+    const email = empEmail(user.nik);
+    const cur = empAuth.currentUser;
+    if(!cur || cur.email !== email){
+      if(cur){ switchedUser = true; await empAuth.signOut(); }
+      await empAuth.signInWithEmailAndPassword(email, user.pw);
+    }
+  }catch(e){
+    console.error(e);
+    loginBusy = false; $('loginBtn').disabled = false;
+    showErr(e.code === 'auth/network-request-failed'
+      ? 'Tidak ada koneksi internet. Login pertama di perangkat ini butuh internet.'
+      : e.code === 'auth/user-disabled'
+        ? 'Akun Anda dinonaktifkan. Hubungi admin HSE.'
+        : 'Akun karyawan Anda belum aktif di server. Hubungi admin HSE.');
+    return;
+  }
+  loginBusy = false; $('loginBtn').disabled = false;
   errEl.style.display = 'none';
   localStorage.setItem('kta_auth', JSON.stringify({ nik: user.nik, nama: user.nama }));
+  if(switchedUser){ location.reload(); return; } // pengguna lain: muat ulang agar data terhubung ke akun baru
   applyLoggedInUser({ nik: user.nik, nama: user.nama });
 }
 
@@ -1748,7 +1803,7 @@ $('loginNama').addEventListener('keydown', (e)=>{ if(e.key === 'Enter') attemptL
 $('logoutBtn').addEventListener('click', ()=>{
   if(!confirm('Ganti pengguna? Anda perlu login ulang dengan NIK & Nama.')) return;
   localStorage.removeItem('kta_auth');
-  location.reload();
+  empAuth.signOut().finally(()=> location.reload());
 });
 
 $('appErrorReload').addEventListener('click', ()=> location.reload());
@@ -1971,14 +2026,14 @@ $('blSubmitBtn').addEventListener('click', async ()=>{
   $('blSubmitBtn').disabled = false;
 });
 
-db.collection(BLAST_COLLECTION).onSnapshot(
+whenEmpReady(()=> db.collection(BLAST_COLLECTION).onSnapshot(
   (snapshot) => {
     blastPosts = safeDocs(snapshot);
     if(document.querySelector('#blastTabs .tab[data-bview="feed"]').classList.contains('active')) renderBlastFeed();
     checkStorageUsage();
   },
   (error) => console.error(error)
-);
+));
 
 function renderBlastFeed(){
   const list = $('blastFeedList');
@@ -2209,7 +2264,7 @@ $('sgSubmitBtn').addEventListener('click', async ()=>{
 
 $('sgCancelEditBtn').addEventListener('click', resetSgForm);
 
-db.collection(SG_COLLECTION).onSnapshot(
+whenEmpReady(()=> db.collection(SG_COLLECTION).onSnapshot(
   (snapshot) => {
     sgRecords = safeDocs(snapshot);
     if(document.querySelector('#sgTabs .tab[data-sgview="riwayat"]').classList.contains('active')) renderSgTickets();
@@ -2217,7 +2272,7 @@ db.collection(SG_COLLECTION).onSnapshot(
     checkStorageUsage();
   },
   (error) => console.error(error)
-);
+));
 
 const sgOpenDates = new Set();
 let sgDatesInit = false;
@@ -2855,7 +2910,7 @@ $('mtSubmitBtn').addEventListener('click', async ()=>{
       createdAt: Date.now()
     };
 
-    await db.collection(MITRA_COLLECTION).add(data);
+    await mitraDb.collection(MITRA_COLLECTION).add(data);
     showToast('Pengajuan berhasil dikirim.');
     if(isTelegramConfigured()){
       sendTelegramNotifText(
@@ -2875,7 +2930,7 @@ let mitraUnsubscribe = null;
 auth.onAuthStateChanged((user)=>{
   if(mitraUnsubscribe){ mitraUnsubscribe(); mitraUnsubscribe = null; }
   if(!user) return;
-  mitraUnsubscribe = db.collection(MITRA_COLLECTION).onSnapshot(
+  mitraUnsubscribe = mitraDb.collection(MITRA_COLLECTION).onSnapshot(
     (snapshot)=>{
       mitraSubmissions = safeDocs(snapshot);
       if($('view-mitra-riwayat').classList.contains('active')) renderMitraRiwayat();
@@ -2956,12 +3011,12 @@ $('mtApproverFilter').addEventListener('change', renderMitraApproverList);
 
 async function approveMitraSubmission(id){
   if(!confirm('Setujui pengajuan ini?')) return;
-  try{ await db.collection(MITRA_COLLECTION).doc(id).update({ status:'Disetujui' }); }
+  try{ await mitraDb.collection(MITRA_COLLECTION).doc(id).update({ status:'Disetujui' }); }
   catch(err){ showToast('Gagal memperbarui status.'); }
 }
 async function rejectMitraSubmission(id){
   if(!confirm('Tolak pengajuan ini?')) return;
-  try{ await db.collection(MITRA_COLLECTION).doc(id).update({ status:'Ditolak' }); }
+  try{ await mitraDb.collection(MITRA_COLLECTION).doc(id).update({ status:'Ditolak' }); }
   catch(err){ showToast('Gagal memperbarui status.'); }
 }
 
@@ -3393,6 +3448,7 @@ $('kpExportAllBtn').addEventListener('click', ()=>{
 
 // ---------- Data & navigasi ----------
 function kpAttachListener(){
+  if(!empReady){ whenEmpReady(kpAttachListener); return; }
   if(kpUnsub) return;
   kpUnsub = db.collection(KIMPER_COLLECTION).onSnapshot(
     (snapshot)=>{
@@ -3740,6 +3796,7 @@ $('daResyncBtn').addEventListener('click', async ()=>{
 function daWinStart(){ const d=new Date(); d.setDate(1); d.setMonth(d.getMonth()-2); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-01'; }
 let DA_WIN_START = daWinStart();
 function daAttachListener(){
+  if(!empReady){ whenEmpReady(daAttachListener); return; }
   if(daUnsub) return;
   DA_WIN_START = daWinStart();
   daUnsub = db.collection(DAILY_COLLECTION).where('tanggal','>=',DA_WIN_START).onSnapshot(
@@ -4169,7 +4226,7 @@ function saveDibuatOleh(name){
 }
 
 // Realtime listener — keeps `entries` in sync across every phone using this app
-db.collection(COLLECTION).onSnapshot(
+whenEmpReady(()=> db.collection(COLLECTION).onSnapshot(
   { includeMetadataChanges: true },
   (snapshot) => {
     entries = safeDocs(snapshot);
@@ -4183,7 +4240,7 @@ db.collection(COLLECTION).onSnapshot(
     console.error(error);
     setConnStatus('error');
   }
-);
+));
 
 window.addEventListener('online', ()=> setConnStatus('online'));
 window.addEventListener('offline', ()=> setConnStatus('offline'));
@@ -5072,6 +5129,7 @@ function phMe(){ if(!phMyPid) return null; return PH_PESERTA.find(p=>p.nik===phM
 function phCanAct(p){ if(!checkAlreadyLoggedIn()) return false; return isHseTeam() || (!!phMyPid && p.nik===phMyPid); }
 function phCount(nik, tool){ return phRecs.filter(r=>normalizeNik(r.nik)===normalizeNik(nik) && (!tool || r.tool===tool)).length; }
 function phSubscribe(){
+  if(!empReady){ whenEmpReady(phSubscribe); return; }
   if(phSubscribed) return; phSubscribed = true;
   db.collection(PH_COLLECTION).onSnapshot(snap=>{
     phRecs = safeDocs(snap);
@@ -5212,6 +5270,7 @@ document.querySelectorAll('#cmTabs .tab').forEach(tab=>{
 });
 
 function cmAttachListener(){
+  if(!empReady){ whenEmpReady(cmAttachListener); return; }
   if(cmUnsub) return;
   cmUnsub = db.collection(CM_COLLECTION).onSnapshot(
     snap=>{

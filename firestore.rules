@@ -19,34 +19,54 @@ service cloud.firestore {
       // Catatan: PT MAT akan ditambahkan sebagai baris baru di atas setelah akunnya dibuat.
     }
 
-    // ====== KTA-TTA (PICA Field Report) ======
+    // ====== KARYAWAN PT CMI (login NIK + Nama) ======
+    // Hanya akun karyawan yang dibuat admin (tools/karyawan/build-akun-karyawan.mjs) yang punya
+    // tanda "karyawan" & "nik". Tanda ini hanya bisa dipasang dari server, tidak bisa dipalsukan dari aplikasi.
+    function isKaryawan() {
+      return isSignedIn() && request.auth.token.karyawan == true;
+    }
+    // Admin tunggal untuk KTA-TTA & SpeedGun (sama dengan ADMIN_NIK di index.html).
+    function isAdminKaryawan() {
+      return isKaryawan() && request.auth.token.nik == 'CMI260100406';
+    }
+
+    // ====== KTA-TTA (PICA Field Report) — hapus hanya admin ======
     match /pica_findings/{docId} {
-      allow read, write: if true;
+      allow read, create, update: if isKaryawan();
+      allow delete: if isAdminKaryawan();
     }
 
     // ====== CITA Blast — poster & pengumuman ======
     match /cita_blast_posts/{docId} {
-      allow read, write: if true;
+      allow read, write: if isKaryawan();
     }
 
-    // ====== SpeedGun — inspeksi kecepatan kendaraan ======
+    // ====== SpeedGun — inspeksi kecepatan kendaraan — hapus hanya admin ======
     match /speedgun_records/{docId} {
-      allow read, write: if true;
+      allow read, create, update: if isKaryawan();
+      allow delete: if isAdminKaryawan();
     }
 
     // ====== KIMPER — Berita Acara tes teori & praktek (kimper_ba) + penomoran otomatis (kimper_counter) ======
-    // Catatan: akses "hanya tim HSE" diterapkan di tampilan aplikasi (login NIK+Nama),
-    // bukan di sini. Rules ini sengaja terbuka seperti KTA-TTA & SpeedGun.
+    // Pembatasan "hanya tim HSE" masih di tampilan aplikasi; di server minimal wajib akun karyawan.
     match /kimper_ba/{docId} {
-      allow read, write: if true;
+      allow read, write: if isKaryawan();
     }
     match /kimper_counter/{docId} {
-      allow read, write: if true;
+      allow read, write: if isKaryawan();
     }
 
     // ====== Daily Activity — laporan kegiatan harian tim HSE (daily_activity) ======
     match /daily_activity/{docId} {
-      allow read, write: if true;
+      allow read, write: if isKaryawan();
+    }
+
+    // ====== Commissioning & PH — dipakai aplikasi, sebelumnya belum tercantum di file ini ======
+    match /commissioning_records/{docId} {
+      allow read, write: if isKaryawan();
+    }
+    match /ph_records/{docId} {
+      allow read, write: if isKaryawan();
     }
 
     // ====== Pengajuan Mitra Kerja — TERISOLASI PER PERUSAHAAN ======
