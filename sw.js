@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cita-mobile-v47';
+const CACHE_NAME = 'cita-mobile-v48';
 
 // File inti aplikasi (app shell) — wajib ada supaya halaman bisa dibuka tanpa internet
 const APP_SHELL = [
@@ -12,7 +12,8 @@ const APP_SHELL = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_SHELL))
+      // cache:'reload' supaya yang disimpan benar-benar versi terbaru dari server, bukan cache browser
+      .then((cache) => cache.addAll(APP_SHELL.map((u) => new Request(u, { cache: 'reload' }))))
       .catch((err) => console.warn('SW install cache error:', err))
   );
   self.skipWaiting();
@@ -27,7 +28,7 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// Strategi: stale-while-revalidate
+// Strategi: halaman = network-first; file lain (ikon, manifest) = stale-while-revalidate
 // - Kalau ada di cache, tampilkan langsung (cepat, jalan walau offline)
 // - Sambil diam-diam ambil versi terbaru dari network untuk update cache
 self.addEventListener('fetch', (event) => {
@@ -36,6 +37,23 @@ self.addEventListener('fetch', (event) => {
   // Hanya file aplikasi sendiri yang disimpan di cache. Permintaan ke Firebase/Google/CDN
   // (data, login, token) tidak boleh disimpan atau dijawab dari cache.
   if (new URL(req.url).origin !== self.location.origin) return;
+
+  // Halaman aplikasi (index.html): ambil dari server dulu supaya pembaruan langsung tampil saat online.
+  // Kalau offline / server gagal, pakai salinan di cache.
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      fetch(req, { cache: 'no-cache' })
+        .then((networkRes) => {
+          if (networkRes && networkRes.status === 200) {
+            const resClone = networkRes.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', resClone));
+          }
+          return networkRes;
+        })
+        .catch(() => caches.match('./index.html').then((c) => c || caches.match('./')))
+    );
+    return;
+  }
 
   event.respondWith(
     caches.match(req).then((cached) => {

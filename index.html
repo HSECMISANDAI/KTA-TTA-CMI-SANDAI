@@ -5685,7 +5685,7 @@ updateCounter();
 // dan aplikasi tetap bisa dibuka meski tidak ada koneksi internet.
 if('serviceWorker' in navigator){
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('sw.js').catch((err)=>{
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch((err)=>{
       console.warn('Gagal mendaftarkan Service Worker:', err);
     });
   });
