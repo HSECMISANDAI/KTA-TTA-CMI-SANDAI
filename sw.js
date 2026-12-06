@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cita-mobile-v44';
+const CACHE_NAME = 'cita-mobile-v45';
 
 // File inti aplikasi (app shell) — wajib ada supaya halaman bisa dibuka tanpa internet
 const APP_SHELL = [
