@@ -745,7 +745,7 @@
         <div class="module-icon" style="background:#0E7490;">✅</div>
         <div class="module-text">
           <div class="module-title">Commissioning</div>
-          <div class="module-desc">Checklist standar unit (Close / Open). Jika Open, langsung lanjut ke PICA Temuan. Export Excel per unit. Khusus tim HSE.</div>
+          <div class="module-desc">Pemeriksaan standar unit (Close / Open). Jika Open, isi temuan lalu langsung lanjut ke PICA Temuan. Export Excel per unit. Khusus tim HSE.</div>
         </div>
         <div class="module-arrow">→</div>
       </div>
@@ -1221,13 +1221,13 @@
       <hr class="tear">
       <div class="section-label">Hasil Commissioning</div>
       <div class="cm-btns" style="margin-bottom:10px;">
-        <button type="button" class="cm-b c" id="cmHasilL" style="padding:14px;">✅ LULUS</button>
-        <button type="button" class="cm-b o" id="cmHasilT" style="padding:14px;">❌ TIDAK LULUS</button>
+        <button type="button" class="cm-b c" id="cmHasilL" style="padding:14px;">✅ LULUS (Close)</button>
+        <button type="button" class="cm-b o" id="cmHasilT" style="padding:14px;">❌ TIDAK LULUS (Open)</button>
       </div>
       <div id="cmTemuanWrap" style="display:none;">
-        <label>Temuan (satu temuan per baris)</label>
-        <textarea id="cm_temuan" rows="5" placeholder="cth.&#10;Rotary lamp tidak menyala&#10;Seat belt operator rusak"></textarea>
-        <div class="hint">Tulis setiap temuan di baris baru. Setelah disimpan Anda langsung diarahkan ke form PICA Temuan.</div>
+        <div id="cmTemuanList"></div>
+        <button type="button" class="export-btn secondary" id="cmTemuanAdd" style="width:100%;margin-top:4px;">+ Tambah Temuan</button>
+        <div class="hint">Isi minimal satu temuan. Setelah disimpan Anda langsung diarahkan ke form PICA Temuan.</div>
       </div>
       <button type="button" class="submit-btn" id="cmSubmitBtn" style="background:#0E7490;">Simpan Commissioning</button>
     </div>
@@ -5028,12 +5028,23 @@ populateSelect2($('cm_perusahaan'), CM_PERUSAHAAN, '— Pilih Perusahaan —');
 populateSelect2($('cm_jenis'), CM_JENIS, '— Pilih Jenis Unit —');
 populateDatalist2($('cmLokasiList'), SG_LOKASI_OPTIONS);
 
+// Kolom Temuan 1, 2, 3 (bisa ditambah) — muncul saat hasil Open / Tidak Lulus
+function cmTemuanAddRow(){
+  const list = $('cmTemuanList'), n = list.children.length + 1;
+  const wrap = document.createElement('div');
+  wrap.innerHTML = `<label>Temuan ${n}</label><input type="text" class="cm-temuan-in" maxlength="300" placeholder="${n===1?'cth. Rotary lamp tidak menyala':'Temuan ' + n + ' (opsional)'}">`;
+  list.appendChild(wrap);
+  return wrap.querySelector('input');
+}
+function cmTemuanReset(){ $('cmTemuanList').innerHTML = ''; for(let i=0;i<3;i++) cmTemuanAddRow(); }
+$('cmTemuanAdd').addEventListener('click', ()=> cmTemuanAddRow().focus());
 let cmHasil = null;   // 'L' = lulus, 'T' = tidak lulus
 function cmSetHasil(h){
   cmHasil = h;
   $('cmHasilL').classList.toggle('on', h === 'L');
   $('cmHasilT').classList.toggle('on', h === 'T');
   $('cmTemuanWrap').style.display = h === 'T' ? '' : 'none';
+  if(h === 'T' && !document.querySelector('#cmTemuanList .cm-temuan-in')) cmTemuanReset();
 }
 $('cmHasilL').addEventListener('click', ()=> cmSetHasil('L'));
 $('cmHasilT').addEventListener('click', ()=> cmSetHasil('T'));
@@ -5041,7 +5052,7 @@ $('cmHasilT').addEventListener('click', ()=> cmSetHasil('T'));
 function cmResetForm(){
   $('cm_tanggal').value = cmLocalDate(new Date());
   ['cm_perusahaan','cm_jenis','cm_unit','cm_lokasi','cm_merek','cm_tahun'].forEach(id=>$(id).value='');
-  $('cm_temuan').value = ''; cmSetHasil(null);
+  cmTemuanReset(); cmSetHasil(null);
 }
 
 function openCommissioningModule(){
@@ -5295,7 +5306,7 @@ $('cmSubmitBtn').addEventListener('click', async ()=>{
   const noUnit = $('cm_unit').value.trim().toUpperCase(), lokasi = $('cm_lokasi').value.trim();
   if(!tanggal || !perusahaan || !jenisUnit || !noUnit){ showToast('Lengkapi Tanggal, Perusahaan, Jenis Unit, dan No. Unit.'); return; }
   if(!cmHasil){ showToast('Pilih hasil commissioning: LULUS atau TIDAK LULUS.'); return; }
-  const temuan = cmHasil === 'T' ? $('cm_temuan').value.split(/\r?\n/).map(t=>t.replace(/^\s*(\d+[.)]|[-•*])\s*/,'').trim()).filter(Boolean) : [];
+  const temuan = cmHasil === 'T' ? [...document.querySelectorAll('#cmTemuanList .cm-temuan-in')].map(i=>i.value.trim()).filter(Boolean) : [];
   if(cmHasil === 'T' && !temuan.length){ showToast('Tidak lulus: tulis minimal satu temuan.'); return; }
   const items = temuan.map((t,idx)=>({ no:idx+1, item:t, status:'Open', catatan:'' }));
   const openItems = items.filter(i=>i.status==='Open');
