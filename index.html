@@ -5112,7 +5112,8 @@ function phLoadPhotos(el){
 let phRecs = [], phSubscribed = false, phSt = {screen:'batches'};
 function phEsc(s){ return String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function phMe(){ if(!phMyPid) return null; return PH_PESERTA.find(p=>p.nik===phMyPid) || null; }
-function phCanAct(p){ if(!checkAlreadyLoggedIn()) return false; return isHseTeam() || (!!phMyPid && p.nik===phMyPid); }
+// Hanya peserta itu sendiri atau admin yang boleh input/hapus (sama dengan firestore.rules).
+function phCanAct(p){ if(!p || !checkAlreadyLoggedIn()) return false; return isAdminUser() || (!!phMyPid && p.nik===phMyPid); }
 function phCount(nik, tool){ return phRecs.filter(r=>normalizeNik(r.nik)===normalizeNik(nik) && (!tool || r.tool===tool)).length; }
 function phSubscribe(){
   if(!empReady){ whenEmpReady(phSubscribe); return; }
@@ -5151,7 +5152,7 @@ function phRender(){
     $('phBack').onclick = phBack;
     el.querySelectorAll('.ph-person').forEach(c=>c.onclick=()=>{
       const p = PH_PESERTA.find(x=>x.nik===c.dataset.nik);
-      if(!phCanAct(p)){ showToast('Menu ini hanya bisa dibuka oleh yang bersangkutan atau tim HSE.'); return; }
+      if(!phCanAct(p)){ showToast('Menu ini hanya bisa dibuka oleh peserta yang bersangkutan atau admin.'); return; }
       phOpen('tools',{batch:s.batch,nik:p.nik});
     });
   } else if(s.screen==='tools'){
